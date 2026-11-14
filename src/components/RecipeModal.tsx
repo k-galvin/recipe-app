@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Recipe } from "@/types/recipe";
+import React, { useState, useMemo } from "react";
+import { Recipe, Ingredient } from "@/types/recipe";
 
 interface RecipeModalProps {
   recipe: Recipe;
@@ -20,6 +20,22 @@ export function RecipeModal({
 }: RecipeModalProps) {
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const totalMinutes = (recipe.prepTimeMinutes || 0) + (recipe.cookTimeMinutes || 0);
+
+  const groupedIngredients = useMemo(() => {
+    const groups: { section: string | null; items: Ingredient[] }[] = [];
+    let currentGroup: { section: string | null; items: Ingredient[] } | null = null;
+
+    for (const ing of recipe.ingredients) {
+      const sec = ing.section?.trim() || null;
+      if (!currentGroup || currentGroup.section !== sec) {
+        currentGroup = { section: sec, items: [ing] };
+        groups.push(currentGroup);
+      } else {
+        currentGroup.items.push(ing);
+      }
+    }
+    return groups;
+  }, [recipe.ingredients]);
 
   return (
     <div className="fixed inset-0 z-40 bg-[#141312]/30 backdrop-blur-2xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
@@ -158,13 +174,24 @@ export function RecipeModal({
               <h3 className="font-editorial text-lg text-[#141312] mb-3">
                 Ingredients
               </h3>
-              <ul className="space-y-2 text-xs text-[#2C2A29] leading-relaxed">
-                {recipe.ingredients.map((ing) => (
-                  <li key={ing.id} className="pb-1.5 border-b border-[#EFECE5]">
-                    {ing.originalText || `${ing.amount || ""} ${ing.unit || ""} ${ing.name}`.trim()}
-                  </li>
+              <div className="space-y-4">
+                {groupedIngredients.map((group, gIdx) => (
+                  <div key={gIdx}>
+                    {group.section && (
+                      <h4 className="text-[10px] font-medium tracking-[0.15em] uppercase text-[#8E877C] mb-2 pt-1 border-b border-[#EFECE5] pb-1">
+                        {group.section}
+                      </h4>
+                    )}
+                    <ul className="space-y-2 text-xs text-[#2C2A29] leading-relaxed">
+                      {group.items.map((ing) => (
+                        <li key={ing.id} className="pb-1.5 border-b border-[#EFECE5] last:border-b-0">
+                          {ing.originalText || `${ing.amount || ""} ${ing.unit || ""} ${ing.name}`.trim()}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
+              </div>
 
               {recipe.notes && (
                 <div className="mt-6 pt-4 border-t border-[#DFDAD0]">

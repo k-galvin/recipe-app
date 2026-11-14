@@ -4,6 +4,7 @@ export interface Ingredient {
   amount?: number | null;
   unit?: string | null;
   originalText: string;
+  section?: string | null;
 }
 
 export interface InstructionStep {

@@ -100,11 +100,33 @@ export async function POST(req: Request) {
 
       // Ingredients
       const rawIngredients = foundRecipeData.recipeIngredient || [];
-      const ingredients: Ingredient[] = rawIngredients.map((ingStr: string, idx: number) => ({
-        id: `ing-${idx + 1}-${Date.now()}`,
-        name: ingStr,
-        originalText: ingStr,
-      }));
+      const ingredients: Ingredient[] = [];
+      let currentSection: string | null = null;
+
+      for (let idx = 0; idx < rawIngredients.length; idx++) {
+        const ingStr = String(rawIngredients[idx] || "").trim();
+        if (!ingStr) continue;
+
+        // Check if item is actually a section heading (e.g. "For the crust:", "[Filling]")
+        const isHeader =
+          /^\[.+\]$/.test(ingStr) ||
+          /^#{1,4}\s+/.test(ingStr) ||
+          (ingStr.endsWith(":") && !/^\d/.test(ingStr)) ||
+          ingStr.toLowerCase().startsWith("for the ") ||
+          /^(?:crust|dough|filling|glaze|frosting|sauce|dressing|topping|marinade|batter|fonduta|pasta|syrup|garnish):?$/i.test(ingStr);
+
+        if (isHeader) {
+          currentSection = ingStr.replace(/^[#*-\s]+/, "").replace(/[:\[\]]/g, "").trim();
+          continue;
+        }
+
+        ingredients.push({
+          id: `ing-${idx + 1}-${Date.now()}`,
+          name: ingStr,
+          originalText: ingStr,
+          section: currentSection,
+        });
+      }
 
       // Instructions
       const rawInstructions = foundRecipeData.recipeInstructions || [];

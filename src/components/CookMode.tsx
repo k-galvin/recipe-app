@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
-import { Recipe } from "@/types/recipe";
+import React, { useState, useEffect, useRef, useMemo } from "react";
+import { Recipe, Ingredient } from "@/types/recipe";
 
 interface CookModeProps {
   recipe: Recipe;
@@ -126,6 +126,22 @@ export function CookMode({ recipe, onClose }: CookModeProps) {
 
   const currentServings = Math.round(recipe.servings * scale);
 
+  const groupedIngredients = useMemo(() => {
+    const groups: { section: string | null; items: Ingredient[] }[] = [];
+    let currentGroup: { section: string | null; items: Ingredient[] } | null = null;
+
+    for (const ing of recipe.ingredients) {
+      const sec = ing.section?.trim() || null;
+      if (!currentGroup || currentGroup.section !== sec) {
+        currentGroup = { section: sec, items: [ing] };
+        groups.push(currentGroup);
+      } else {
+        currentGroup.items.push(ing);
+      }
+    }
+    return groups;
+  }, [recipe.ingredients]);
+
   return (
     <div className="fixed inset-0 z-50 bg-[#F1EFEA] flex flex-col overflow-hidden text-[#141312]">
       {/* Top Header */}
@@ -239,41 +255,52 @@ export function CookMode({ recipe, onClose }: CookModeProps) {
             </span>
           </div>
 
-          <ul className="space-y-3">
-            {recipe.ingredients.map((ing) => {
-              const checked = !!checkedIngredients[ing.id];
-              return (
-                <li
-                  key={ing.id}
-                  onClick={() => toggleIngredient(ing.id)}
-                  className={`cursor-pointer group flex items-start gap-3 py-1 transition-opacity ${
-                    checked ? "opacity-35" : "hover:opacity-80"
-                  }`}
-                >
-                  <span
-                    className={`mt-1 w-3 h-3 border border-[#8E877C] flex items-center justify-center shrink-0 ${
-                      checked ? "bg-[#141312] border-[#141312]" : ""
-                    }`}
-                  >
-                    {checked && (
-                      <span className="text-[9px] text-[#F6F3EC] leading-none">✓</span>
-                    )}
-                  </span>
+          <div className="space-y-4">
+            {groupedIngredients.map((group, gIdx) => (
+              <div key={gIdx}>
+                {group.section && (
+                  <h4 className="text-[10px] font-medium tracking-[0.15em] uppercase text-[#8E877C] mb-2 pt-1 border-b border-[#E5E0D5] pb-1">
+                    {group.section}
+                  </h4>
+                )}
+                <ul className="space-y-2.5">
+                  {group.items.map((ing) => {
+                    const checked = !!checkedIngredients[ing.id];
+                    return (
+                      <li
+                        key={ing.id}
+                        onClick={() => toggleIngredient(ing.id)}
+                        className={`cursor-pointer group flex items-start gap-3 py-1 transition-opacity ${
+                          checked ? "opacity-35" : "hover:opacity-80"
+                        }`}
+                      >
+                        <span
+                          className={`mt-1 w-3 h-3 border border-[#8E877C] flex items-center justify-center shrink-0 ${
+                            checked ? "bg-[#141312] border-[#141312]" : ""
+                          }`}
+                        >
+                          {checked && (
+                            <span className="text-[9px] text-[#F6F3EC] leading-none">✓</span>
+                          )}
+                        </span>
 
-                  <div className="text-xs leading-relaxed text-[#141312] flex-1">
-                    {ing.amount ? (
-                      <span className="font-medium mr-1.5">
-                        {formatAmount(ing.amount)} {ing.unit || ""}
-                      </span>
-                    ) : null}
-                    <span className={checked ? "line-through text-[#8E877C]" : ""}>
-                      {ing.name}
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                        <div className="text-xs leading-relaxed text-[#141312] flex-1">
+                          {ing.amount ? (
+                            <span className="font-medium mr-1.5">
+                              {formatAmount(ing.amount)} {ing.unit || ""}
+                            </span>
+                          ) : null}
+                          <span className={checked ? "line-through text-[#8E877C]" : ""}>
+                            {ing.name}
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
 
           {recipe.notes && (
             <div className="mt-8 pt-4 border-t border-[#DFDAD0]">

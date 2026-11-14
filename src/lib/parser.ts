@@ -49,6 +49,7 @@ export function parseRecipeFromTextFallback(rawText: string): Partial<Recipe> {
 
   let inIngredients = false;
   let inInstructions = false;
+  let currentIngredientSection: string | null = null;
   const ingredients: Ingredient[] = [];
   const instructions: InstructionStep[] = [];
   const tags: string[] = [];
@@ -106,12 +107,29 @@ export function parseRecipeFromTextFallback(rawText: string): Partial<Recipe> {
 
     // Parse items inside sections
     if (inIngredients && !inInstructions) {
+      // Check if line is an ingredient sub-section header (e.g. "For the crust:", "[Filling]", "Glaze:")
+      const isSubheader =
+        /^\[.+\]$/.test(line) ||
+        /^#{1,4}\s+/.test(line) ||
+        (line.endsWith(":") && !/^\d/.test(line)) ||
+        lower.startsWith("for the ") ||
+        /^(?:crust|dough|filling|glaze|frosting|sauce|dressing|topping|marinade|batter|fonduta|pasta|syrup|garnish):?$/i.test(line);
+
+      if (isSubheader) {
+        currentIngredientSection = line
+          .replace(/^[#*-\s]+/, "")
+          .replace(/[:\[\]]/g, "")
+          .trim();
+        continue;
+      }
+
       const cleaned = line.replace(/^[•*\-\d.]+\s*/, "").trim();
       if (cleaned.length > 1) {
         ingredients.push({
           id: `ing-${ingredients.length + 1}-${Date.now()}`,
           name: cleaned,
           originalText: cleaned,
+          section: currentIngredientSection,
         });
       }
     } else if (inInstructions) {
@@ -133,6 +151,7 @@ export function parseRecipeFromTextFallback(rawText: string): Partial<Recipe> {
           id: `ing-${ingredients.length + 1}-${Date.now()}`,
           name: cleaned,
           originalText: cleaned,
+          section: currentIngredientSection,
         });
       } else if (/^\d+[.)]\s+/.test(line)) {
         const cleaned = line.replace(/^\d+[.)]\s*/, "").trim();
@@ -193,7 +212,8 @@ Return ONLY a valid JSON object matching this TypeScript structure, with no mark
       "name": "string (e.g. whole milk ricotta)",
       "amount": number or null (e.g. 250 or 1.5),
       "unit": "string or null (e.g. g, cups, tbsp)",
-      "originalText": "string (e.g. 250g fresh whole milk ricotta)"
+      "originalText": "string (e.g. 250g fresh whole milk ricotta)",
+      "section": "string or null (group/subheading if ingredients are divided into components, e.g. 'Dough', 'Filling', 'Glaze', 'Fonduta')"
     }
   ],
   "instructions": [
@@ -241,6 +261,7 @@ Return ONLY a valid JSON object matching this TypeScript structure, with no mark
     amount: typeof ing.amount === "number" ? ing.amount : null,
     unit: ing.unit || null,
     originalText: ing.originalText || `${ing.amount || ""} ${ing.unit || ""} ${ing.name || ""}`.trim(),
+    section: ing.section || null,
   }));
 
   const instructions: InstructionStep[] = (parsed.instructions || []).map((st: any, idx: number) => ({

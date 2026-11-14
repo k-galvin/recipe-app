@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Recipe, Ingredient, InstructionStep } from "@/types/recipe";
-import { parseRecipeFromTextFallback, parseWithGemini } from "@/lib/parser";
+import { parseRecipeFromTextFallback, parseWithGemini, extractTimerMinutes } from "@/lib/parser";
 import { getStoredSettings } from "@/lib/storage";
 import { uploadRecipeImage } from "@/lib/supabase";
 
@@ -12,12 +12,95 @@ interface ImportModalProps {
   initialRecipe?: Recipe | null;
 }
 
+// Convert ingredients array to human-editable text with section headers
+function formatIngredientsToText(ingredients: Ingredient[]): string {
+  let out = "";
+  let currentSection: string | null = null;
+
+  for (const ing of ingredients) {
+    const sec = ing.section?.trim() || null;
+    if (sec !== currentSection) {
+      if (out.length > 0) out += "\n";
+      out += `[${sec || "Main Ingredients"}]\n`;
+      currentSection = sec;
+    }
+    const text = ing.originalText || ing.name || "";
+    if (text) out += text + "\n";
+  }
+  return out.trim();
+}
+
+// Parse human-typed or pasted text (with optional [Section] or Section: headers) into structured Ingredient array
+function parseIngredientsFromText(text: string): Ingredient[] {
+  const lines = text.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
+  const result: Ingredient[] = [];
+  let currentSection: string | null = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const isHeader =
+      /^\[.+\]$/.test(line) ||
+      /^#{1,4}\s+/.test(line) ||
+      (line.endsWith(":") && !/^\d/.test(line)) ||
+      line.toLowerCase().startsWith("for the ") ||
+      /^(?:crust|dough|filling|glaze|frosting|sauce|dressing|topping|marinade|batter|fonduta|pasta|syrup|garnish):?$/i.test(line);
+
+    if (isHeader) {
+      const headerName = line.replace(/^[#*-\s]+/, "").replace(/[:\[\]]/g, "").trim();
+      currentSection =
+        headerName.toLowerCase() === "main" || headerName.toLowerCase() === "main ingredients"
+          ? null
+          : headerName;
+      continue;
+    }
+
+    const cleaned = line.replace(/^[•*\-\d.]+\s*/, "").trim();
+    if (cleaned.length > 0) {
+      result.push({
+        id: `ing-${Date.now()}-${i}`,
+        name: cleaned,
+        originalText: cleaned,
+        section: currentSection,
+      });
+    }
+  }
+  return result;
+}
+
+// Convert instructions array to plain text
+function formatInstructionsToText(instructions: InstructionStep[]): string {
+  return instructions.map((s) => `${s.stepNumber}. ${s.instruction}`).join("\n\n");
+}
+
+// Parse human-typed or pasted text into InstructionStep array
+function parseInstructionsFromText(text: string): InstructionStep[] {
+  const rawBlocks = text.split(/\n\s*\n/).map((b) => b.trim()).filter((b) => b.length > 0);
+  const lines = rawBlocks.length > 1 ? rawBlocks : text.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
+  const steps: InstructionStep[] = [];
+  let stepNum = 1;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const cleaned = line.replace(/^[\d.)\-\s]+/, "").trim();
+    if (cleaned.length > 2) {
+      steps.push({
+        id: `step-${Date.now()}-${stepNum}`,
+        stepNumber: stepNum,
+        instruction: cleaned,
+        timerMinutes: extractTimerMinutes(cleaned),
+      });
+      stepNum++;
+    }
+  }
+  return steps;
+}
+
 export function ImportModal({
   onClose,
   onSaveRecipe,
   initialRecipe,
 }: ImportModalProps) {
-  const [activeTab, setActiveTab] = useState<"url" | "tiktok" | "text">(
+  const [activeTab, setActiveTab] = useState<"url" | "tiktok" | "text" | "manual">(
     initialRecipe ? "text" : "url"
   );
   const [urlInput, setUrlInput] = useState("");
@@ -31,17 +114,32 @@ export function ImportModal({
   );
   const [uploadingImage, setUploadingImage] = useState(false);
 
+  // Editor mode toggles for ingredients & instructions
+  const [ingredientEditMode, setIngredientEditMode] = useState<"visual" | "text">("visual");
+  const [ingredientBulkText, setIngredientBulkText] = useState("");
+
+  const [instructionEditMode, setInstructionEditMode] = useState<"visual" | "text">("visual");
+  const [instructionBulkText, setInstructionBulkText] = useState("");
+
+  // Keep bulk text in sync when entering text mode or when recipe updates
+  useEffect(() => {
+    if (previewRecipe?.ingredients) {
+      setIngredientBulkText(formatIngredientsToText(previewRecipe.ingredients));
+    }
+    if (previewRecipe?.instructions) {
+      setInstructionBulkText(formatInstructionsToText(previewRecipe.instructions));
+    }
+  }, [previewRecipe?.id]);
+
   async function handleImageFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingImage(true);
     try {
-      // 1. Try uploading to Supabase Storage
       const uploadedUrl = await uploadRecipeImage(file);
       if (uploadedUrl) {
         setPreviewRecipe((prev) => ({ ...prev, imageUrl: uploadedUrl }));
       } else {
-        // Fallback: read file into data URL
         const reader = new FileReader();
         reader.onload = (event) => {
           const dataUrl = event.target?.result as string;
@@ -74,6 +172,12 @@ export function ImportModal({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to parse recipe from URL");
       setPreviewRecipe(data.recipe);
+      if (data.recipe.ingredients) {
+        setIngredientBulkText(formatIngredientsToText(data.recipe.ingredients));
+      }
+      if (data.recipe.instructions) {
+        setInstructionBulkText(formatInstructionsToText(data.recipe.instructions));
+      }
     } catch (err: any) {
       setErrorMessage(err.message || "Failed to load recipe from this website.");
     } finally {
@@ -99,17 +203,84 @@ export function ImportModal({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to parse text");
       setPreviewRecipe(data.recipe);
+      if (data.recipe.ingredients) {
+        setIngredientBulkText(formatIngredientsToText(data.recipe.ingredients));
+      }
+      if (data.recipe.instructions) {
+        setInstructionBulkText(formatInstructionsToText(data.recipe.instructions));
+      }
     } catch (err: any) {
       console.warn("Parse failed, falling back to local parser:", err);
       const fallback = parseRecipeFromTextFallback(rawTextInput);
       setPreviewRecipe(fallback);
+      if (fallback.ingredients) {
+        setIngredientBulkText(formatIngredientsToText(fallback.ingredients));
+      }
+      if (fallback.instructions) {
+        setInstructionBulkText(formatInstructionsToText(fallback.instructions));
+      }
     } finally {
       setLoading(false);
     }
   }
 
+  function handleStartBlankRecipe() {
+    setActiveTab("manual");
+    const blank: Partial<Recipe> = {
+      title: "",
+      summary: "",
+      source: "Personal Kitchen",
+      prepTimeMinutes: 15,
+      cookTimeMinutes: 20,
+      servings: 2,
+      tags: ["Savory"],
+      ingredients: [
+        { id: `ing-${Date.now()}-1`, name: "", originalText: "", section: null },
+      ],
+      instructions: [
+        { id: `step-${Date.now()}-1`, stepNumber: 1, instruction: "" },
+      ],
+    };
+    setPreviewRecipe(blank);
+    setIngredientBulkText("");
+    setInstructionBulkText("");
+  }
+
+  // Switch ingredient view mode while syncing text
+  function toggleIngredientMode(mode: "visual" | "text") {
+    if (mode === "text") {
+      setIngredientBulkText(formatIngredientsToText(previewRecipe?.ingredients || []));
+    } else {
+      const updated = parseIngredientsFromText(ingredientBulkText);
+      setPreviewRecipe((prev) => (prev ? { ...prev, ingredients: updated } : null));
+    }
+    setIngredientEditMode(mode);
+  }
+
+  // Switch instruction view mode while syncing text
+  function toggleInstructionMode(mode: "visual" | "text") {
+    if (mode === "text") {
+      setInstructionBulkText(formatInstructionsToText(previewRecipe?.instructions || []));
+    } else {
+      const updated = parseInstructionsFromText(instructionBulkText);
+      setPreviewRecipe((prev) => (prev ? { ...prev, instructions: updated } : null));
+    }
+    setInstructionEditMode(mode);
+  }
+
   function handleCommitSave() {
     if (!previewRecipe || !previewRecipe.title) return;
+
+    // Flush any text-mode edits into previewRecipe before saving
+    let finalIngredients = previewRecipe.ingredients || [];
+    if (ingredientEditMode === "text") {
+      finalIngredients = parseIngredientsFromText(ingredientBulkText);
+    }
+
+    let finalInstructions = previewRecipe.instructions || [];
+    if (instructionEditMode === "text") {
+      finalInstructions = parseInstructionsFromText(instructionBulkText);
+    }
 
     const recipeToSave: Recipe = {
       id: initialRecipe?.id || `recipe-${Date.now()}`,
@@ -120,10 +291,10 @@ export function ImportModal({
       prepTimeMinutes: previewRecipe.prepTimeMinutes || 10,
       cookTimeMinutes: previewRecipe.cookTimeMinutes || 15,
       servings: previewRecipe.servings || 2,
-      tags: previewRecipe.tags && previewRecipe.tags.length > 0 ? previewRecipe.tags : ["Kitchen"],
+      tags: previewRecipe.tags && previewRecipe.tags.length > 0 ? previewRecipe.tags : ["Savory"],
       imageUrl: previewRecipe.imageUrl || "",
-      ingredients: previewRecipe.ingredients || [],
-      instructions: previewRecipe.instructions || [],
+      ingredients: finalIngredients,
+      instructions: finalInstructions,
       notes: previewRecipe.notes || "",
       createdAt: initialRecipe?.createdAt || new Date().toISOString(),
       favorite: initialRecipe?.favorite || false,
@@ -132,6 +303,32 @@ export function ImportModal({
     onSaveRecipe(recipeToSave);
     onClose();
   }
+
+  // Group ingredients by sequential sections for the visual editor
+  const groupedIngredients = useMemo(() => {
+    const groups: { section: string | null; items: Ingredient[] }[] = [];
+    let currentGroup: { section: string | null; items: Ingredient[] } | null = null;
+
+    for (const ing of previewRecipe?.ingredients || []) {
+      const sec = ing.section?.trim() || null;
+      if (!currentGroup || currentGroup.section !== sec) {
+        currentGroup = { section: sec, items: [ing] };
+        groups.push(currentGroup);
+      } else {
+        currentGroup.items.push(ing);
+      }
+    }
+    return groups;
+  }, [previewRecipe?.ingredients]);
+
+  // All distinct section names currently in use
+  const allSectionNames = useMemo(() => {
+    const names = new Set<string>();
+    for (const ing of previewRecipe?.ingredients || []) {
+      if (ing.section?.trim()) names.add(ing.section.trim());
+    }
+    return Array.from(names);
+  }, [previewRecipe?.ingredients]);
 
   return (
     <div className="fixed inset-0 z-50 bg-[#141312]/30 backdrop-blur-2xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
@@ -143,7 +340,7 @@ export function ImportModal({
               {initialRecipe ? "Edit Recipe" : "Add to Archive"}
             </h2>
             <p className="text-xs text-[#8E877C]">
-              Paste from TikTok, food blogs, or raw culinary notes.
+              Paste from food blogs, TikTok, raw notes, or compose from scratch.
             </p>
           </div>
           <button
@@ -168,16 +365,6 @@ export function ImportModal({
               Web Link (URL)
             </button>
             <button
-              onClick={() => setActiveTab("tiktok")}
-              className={`flex-1 py-2.5 text-center transition-colors ${
-                activeTab === "tiktok"
-                  ? "border-b-2 border-[#141312] font-medium text-[#141312] bg-[#FAF8F4]"
-                  : "text-[#8E877C] hover:text-[#141312]"
-              }`}
-            >
-              TikTok / Video Caption
-            </button>
-            <button
               onClick={() => setActiveTab("text")}
               className={`flex-1 py-2.5 text-center transition-colors ${
                 activeTab === "text"
@@ -185,7 +372,23 @@ export function ImportModal({
                   : "text-[#8E877C] hover:text-[#141312]"
               }`}
             >
-              Paste Notes / Gemini
+              Paste Text / Notes
+            </button>
+            <button
+              onClick={() => setActiveTab("tiktok")}
+              className={`flex-1 py-2.5 text-center transition-colors ${
+                activeTab === "tiktok"
+                  ? "border-b-2 border-[#141312] font-medium text-[#141312] bg-[#FAF8F4]"
+                  : "text-[#8E877C] hover:text-[#141312]"
+              }`}
+            >
+              TikTok / Video
+            </button>
+            <button
+              onClick={handleStartBlankRecipe}
+              className="flex-1 py-2.5 text-center text-[#5C5851] hover:text-[#141312] transition-colors border-l border-[#DFDAD0]"
+            >
+              + Blank Recipe
             </button>
           </div>
         )}
@@ -222,7 +425,7 @@ export function ImportModal({
                     </button>
                   </div>
                   <p className="mt-2 text-[11px] text-[#8E877C]">
-                    Extracts ingredients and directions directly from the recipe data, stripping all advertisements and life stories.
+                    Extracts ingredients (including sections like dough, filling, sauce) and directions directly from the recipe data.
                   </p>
                 </div>
               )}
@@ -232,7 +435,7 @@ export function ImportModal({
                   <label className="block text-[11px] tracking-wider uppercase text-[#8E877C] mb-1.5">
                     {activeTab === "tiktok"
                       ? "Paste TikTok Caption or Transcript"
-                      : "Paste Recipe Text or Gemini Response"}
+                      : "Paste Recipe Text or Culinary Notes"}
                   </label>
                   <textarea
                     rows={8}
@@ -241,7 +444,7 @@ export function ImportModal({
                     placeholder={
                       activeTab === "tiktok"
                         ? "Paste the text from the TikTok caption or video transcript here..."
-                        : "Paste recipe text from Gemini, notes, or messages..."
+                        : "Paste recipe text. Section headers like 'For the dough:' or '[Filling]' are supported automatically."
                     }
                     className="w-full bg-white border border-[#D8D2C6] p-3 text-xs text-[#141312] placeholder-[#8E877C] focus:border-[#141312] focus:outline-none font-mono"
                   />
@@ -262,7 +465,7 @@ export function ImportModal({
             <div className="space-y-5">
               <div className="flex items-center justify-between pb-2 border-b border-[#DFDAD0]">
                 <span className="text-[10px] tracking-widest uppercase text-[#8E877C]">
-                  Review & Confirm
+                  Review & Edit Recipe
                 </span>
                 {!initialRecipe && (
                   <button
@@ -282,6 +485,7 @@ export function ImportModal({
                   type="text"
                   value={previewRecipe.title || ""}
                   onChange={(e) => setPreviewRecipe({ ...previewRecipe, title: e.target.value })}
+                  placeholder="e.g. Cardamom Morning Buns"
                   className="w-full bg-white border border-[#D8D2C6] px-3 py-1.5 text-sm font-editorial text-[#141312]"
                 />
               </div>
@@ -322,6 +526,38 @@ export function ImportModal({
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] uppercase tracking-wider text-[#8E877C] mb-1">
+                    Source / Bakery / Book
+                  </label>
+                  <input
+                    type="text"
+                    value={previewRecipe.source || ""}
+                    onChange={(e) => setPreviewRecipe({ ...previewRecipe, source: e.target.value })}
+                    placeholder="e.g. Gem Home, Atelier September, etc."
+                    className="w-full bg-white border border-[#D8D2C6] px-3 py-1.5 text-xs text-[#5C5851]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase tracking-wider text-[#8E877C] mb-1">
+                    Category Tag (e.g. Morning, Bread, Pastry, Sweets, Savory)
+                  </label>
+                  <input
+                    type="text"
+                    value={(previewRecipe.tags || []).join(", ")}
+                    onChange={(e) =>
+                      setPreviewRecipe({
+                        ...previewRecipe,
+                        tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean),
+                      })
+                    }
+                    placeholder="Morning, Pastry, etc."
+                    className="w-full bg-white border border-[#D8D2C6] px-3 py-1.5 text-xs text-[#5C5851]"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-[10px] uppercase tracking-wider text-[#8E877C] mb-1">
                   Description / Note
@@ -330,6 +566,7 @@ export function ImportModal({
                   type="text"
                   value={previewRecipe.summary || ""}
                   onChange={(e) => setPreviewRecipe({ ...previewRecipe, summary: e.target.value })}
+                  placeholder="Quiet editorial description..."
                   className="w-full bg-white border border-[#D8D2C6] px-3 py-1.5 text-xs text-[#5C5851]"
                 />
               </div>
@@ -383,111 +620,362 @@ export function ImportModal({
                 </div>
               </div>
 
-              {/* Ingredients preview */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-[10px] uppercase tracking-wider text-[#8E877C]">
-                    Ingredients ({previewRecipe.ingredients?.length || 0})
-                  </label>
-                  <button
-                    onClick={() => {
-                      const newIng: Ingredient = {
-                        id: `ing-${Date.now()}`,
-                        name: "New ingredient",
-                        originalText: "New ingredient",
-                      };
-                      setPreviewRecipe({
-                        ...previewRecipe,
-                        ingredients: [...(previewRecipe.ingredients || []), newIng],
-                      });
-                    }}
-                    className="text-[11px] text-[#5C5851] hover:underline"
-                  >
-                    + add line
-                  </button>
-                </div>
-                <div className="space-y-1 max-h-40 overflow-y-auto bg-white p-3 border border-[#D8D2C6]">
-                  {previewRecipe.ingredients?.map((ing, i) => (
-                    <div key={ing.id} className="flex items-center gap-2 text-xs">
-                      <span className="text-[#8E877C] w-4">{i + 1}.</span>
-                      <input
-                        type="text"
-                        value={ing.originalText || ing.name}
-                        onChange={(e) => {
-                          const updated = [...(previewRecipe.ingredients || [])];
-                          updated[i] = {
-                            ...updated[i],
-                            name: e.target.value,
-                            originalText: e.target.value,
-                          };
-                          setPreviewRecipe({ ...previewRecipe, ingredients: updated });
-                        }}
-                        className="flex-1 border-b border-[#F2ECE3] py-0.5 text-[#141312] focus:outline-none"
-                      />
+              {/* INGREDIENTS SECTION (with grouping & text paste support) */}
+              <div className="pt-2">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <label className="text-[10px] uppercase tracking-wider text-[#8E877C]">
+                      Ingredients ({previewRecipe.ingredients?.length || 0})
+                    </label>
+                    {allSectionNames.length > 0 && (
+                      <span className="text-[10px] text-[#8E877C] bg-[#ECE7DC] px-1.5 py-0.5">
+                        {allSectionNames.length} {allSectionNames.length === 1 ? "section" : "sections"}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-3 text-xs">
+                    {/* View Switcher: List vs Quick Text */}
+                    <div className="inline-flex border border-[#D8D2C6] bg-white p-0.5">
                       <button
-                        onClick={() => {
-                          const updated = (previewRecipe.ingredients || []).filter((_, idx) => idx !== i);
-                          setPreviewRecipe({ ...previewRecipe, ingredients: updated });
-                        }}
-                        className="text-[#8E877C] hover:text-red-800"
+                        type="button"
+                        onClick={() => toggleIngredientMode("visual")}
+                        className={`px-2 py-0.5 text-[11px] ${
+                          ingredientEditMode === "visual"
+                            ? "bg-[#141312] text-white font-medium"
+                            : "text-[#5C5851] hover:text-[#141312]"
+                        }`}
                       >
-                        ✕
+                        List
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleIngredientMode("text")}
+                        className={`px-2 py-0.5 text-[11px] ${
+                          ingredientEditMode === "text"
+                            ? "bg-[#141312] text-white font-medium"
+                            : "text-[#5C5851] hover:text-[#141312]"
+                        }`}
+                      >
+                        Paste / Text
                       </button>
                     </div>
-                  ))}
+
+                    {ingredientEditMode === "visual" && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newSection = prompt("Enter section name (e.g. Dough, Filling, Glaze):");
+                            if (newSection && newSection.trim()) {
+                              const newIng: Ingredient = {
+                                id: `ing-${Date.now()}`,
+                                name: "",
+                                originalText: "",
+                                section: newSection.trim(),
+                              };
+                              setPreviewRecipe({
+                                ...previewRecipe,
+                                ingredients: [...(previewRecipe.ingredients || []), newIng],
+                              });
+                            }
+                          }}
+                          className="text-[11px] text-[#5C5851] hover:text-[#141312] underline underline-offset-2"
+                        >
+                          + add section
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const lastSection = previewRecipe.ingredients?.slice(-1)[0]?.section || null;
+                            const newIng: Ingredient = {
+                              id: `ing-${Date.now()}`,
+                              name: "",
+                              originalText: "",
+                              section: lastSection,
+                            };
+                            setPreviewRecipe({
+                              ...previewRecipe,
+                              ingredients: [...(previewRecipe.ingredients || []), newIng],
+                            });
+                          }}
+                          className="text-[11px] text-[#5C5851] hover:text-[#141312] underline underline-offset-2"
+                        >
+                          + add item
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
+
+                {ingredientEditMode === "text" ? (
+                  <div>
+                    <textarea
+                      rows={9}
+                      value={ingredientBulkText}
+                      onChange={(e) => setIngredientBulkText(e.target.value)}
+                      placeholder={`[For the Dough]\n300g flour\n150g cold butter\n\n[For the Filling]\n4 apples\n50g brown sugar\n1 tsp cinnamon`}
+                      className="w-full bg-white border border-[#D8D2C6] p-3 text-xs text-[#141312] font-mono leading-relaxed focus:border-[#141312] focus:outline-none"
+                    />
+                    <p className="mt-1 text-[11px] text-[#8E877C]">
+                      Tip: Group sections by wrapping them in brackets (e.g. <code className="bg-[#EEE9DF] px-1">[Dough]</code>) or ending with a colon (e.g. <code className="bg-[#EEE9DF] px-1">Filling:</code>).
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3 max-h-64 overflow-y-auto bg-white p-3 border border-[#D8D2C6]">
+                    {groupedIngredients.length === 0 ? (
+                      <div className="text-center py-4 text-xs text-[#8E877C]">
+                        No ingredients added yet. Click <strong>+ add item</strong> or <strong>Paste / Text</strong> above.
+                      </div>
+                    ) : (
+                      groupedIngredients.map((group, gIdx) => (
+                        <div key={gIdx} className="border border-[#EFECE5] p-2 bg-[#FAF8F4]/50">
+                          {/* Section Header Controls */}
+                          <div className="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-[#EFECE5]">
+                            <div className="flex items-center gap-1.5 flex-1">
+                              <span className="text-[10px] uppercase tracking-wider text-[#8E877C] shrink-0">
+                                Section:
+                              </span>
+                              <input
+                                type="text"
+                                value={group.section || ""}
+                                onChange={(e) => {
+                                  const newSec = e.target.value.trim() || null;
+                                  const updated = (previewRecipe.ingredients || []).map((ing) => {
+                                    if (group.items.some((item) => item.id === ing.id)) {
+                                      return { ...ing, section: newSec };
+                                    }
+                                    return ing;
+                                  });
+                                  setPreviewRecipe({ ...previewRecipe, ingredients: updated });
+                                }}
+                                placeholder="Main / No section"
+                                className="text-xs font-medium text-[#141312] bg-white border border-[#D8D2C6] px-2 py-0.5 w-48 focus:border-[#141312] focus:outline-none"
+                              />
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const newIng: Ingredient = {
+                                    id: `ing-${Date.now()}`,
+                                    name: "",
+                                    originalText: "",
+                                    section: group.section,
+                                  };
+                                  // Insert after the last item of this group
+                                  const lastItem = group.items[group.items.length - 1];
+                                  const all = [...(previewRecipe.ingredients || [])];
+                                  const lastIdx = all.findIndex((i) => i.id === lastItem.id);
+                                  all.splice(lastIdx + 1, 0, newIng);
+                                  setPreviewRecipe({ ...previewRecipe, ingredients: all });
+                                }}
+                                className="text-[10px] text-[#5C5851] hover:text-[#141312] underline"
+                              >
+                                + item to section
+                              </button>
+                              {group.section && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const updated = (previewRecipe.ingredients || []).map((ing) => {
+                                      if (group.items.some((item) => item.id === ing.id)) {
+                                        return { ...ing, section: null };
+                                      }
+                                      return ing;
+                                    });
+                                    setPreviewRecipe({ ...previewRecipe, ingredients: updated });
+                                  }}
+                                  className="text-[10px] text-[#8E877C] hover:text-red-700"
+                                  title="Clear section header"
+                                >
+                                  clear section
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Items in this section */}
+                          <div className="space-y-1.5">
+                            {group.items.map((ing) => {
+                              const overallIndex = (previewRecipe.ingredients || []).findIndex(
+                                (i) => i.id === ing.id
+                              );
+                              return (
+                                <div key={ing.id} className="flex items-center gap-2 text-xs">
+                                  <span className="text-[#8E877C] w-4 shrink-0">
+                                    {overallIndex + 1}.
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={ing.originalText || ing.name}
+                                    onChange={(e) => {
+                                      const updated = [...(previewRecipe.ingredients || [])];
+                                      updated[overallIndex] = {
+                                        ...updated[overallIndex],
+                                        name: e.target.value,
+                                        originalText: e.target.value,
+                                      };
+                                      setPreviewRecipe({ ...previewRecipe, ingredients: updated });
+                                    }}
+                                    placeholder="e.g. 250g all-purpose flour"
+                                    className="flex-1 bg-white border border-[#E5E0D5] px-2 py-1 text-[#141312] focus:border-[#141312] focus:outline-none"
+                                  />
+
+                                  {/* Section selector dropdown */}
+                                  <select
+                                    value={ing.section || ""}
+                                    onChange={(e) => {
+                                      const newSec = e.target.value || null;
+                                      const updated = [...(previewRecipe.ingredients || [])];
+                                      updated[overallIndex] = {
+                                        ...updated[overallIndex],
+                                        section: newSec,
+                                      };
+                                      setPreviewRecipe({ ...previewRecipe, ingredients: updated });
+                                    }}
+                                    className="text-[10px] text-[#5C5851] bg-white border border-[#E5E0D5] px-1 py-1 max-w-[90px]"
+                                    title="Assign to section"
+                                  >
+                                    <option value="">No section</option>
+                                    {allSectionNames.map((s) => (
+                                      <option key={s} value={s}>
+                                        {s}
+                                      </option>
+                                    ))}
+                                  </select>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const updated = (previewRecipe.ingredients || []).filter(
+                                        (i) => i.id !== ing.id
+                                      );
+                                      setPreviewRecipe({ ...previewRecipe, ingredients: updated });
+                                    }}
+                                    className="text-[#8E877C] hover:text-red-800 px-1"
+                                    title="Delete line"
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
               </div>
 
-              {/* Instructions preview */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
+              {/* METHOD INSTRUCTIONS SECTION */}
+              <div className="pt-2">
+                <div className="flex items-center justify-between mb-2">
                   <label className="text-[10px] uppercase tracking-wider text-[#8E877C]">
                     Method Steps ({previewRecipe.instructions?.length || 0})
                   </label>
-                  <button
-                    onClick={() => {
-                      const stepCount = (previewRecipe.instructions?.length || 0) + 1;
-                      const newStep: InstructionStep = {
-                        id: `step-${Date.now()}`,
-                        stepNumber: stepCount,
-                        instruction: "New step instruction",
-                      };
-                      setPreviewRecipe({
-                        ...previewRecipe,
-                        instructions: [...(previewRecipe.instructions || []), newStep],
-                      });
-                    }}
-                    className="text-[11px] text-[#5C5851] hover:underline"
-                  >
-                    + add step
-                  </button>
-                </div>
-                <div className="space-y-2 max-h-44 overflow-y-auto bg-white p-3 border border-[#D8D2C6]">
-                  {previewRecipe.instructions?.map((step, i) => (
-                    <div key={step.id} className="flex items-start gap-2 text-xs">
-                      <span className="text-[#8E877C] w-4 mt-1">{i + 1}.</span>
-                      <textarea
-                        rows={2}
-                        value={step.instruction}
-                        onChange={(e) => {
-                          const updated = [...(previewRecipe.instructions || [])];
-                          updated[i] = { ...updated[i], instruction: e.target.value };
-                          setPreviewRecipe({ ...previewRecipe, instructions: updated });
-                        }}
-                        className="flex-1 border border-[#DFDAD0] p-1.5 text-[#141312] focus:outline-none"
-                      />
+
+                  <div className="flex items-center gap-3 text-xs">
+                    <div className="inline-flex border border-[#D8D2C6] bg-white p-0.5">
                       <button
-                        onClick={() => {
-                          const updated = (previewRecipe.instructions || []).filter((_, idx) => idx !== i);
-                          setPreviewRecipe({ ...previewRecipe, instructions: updated });
-                        }}
-                        className="text-[#8E877C] hover:text-red-800 mt-1"
+                        type="button"
+                        onClick={() => toggleInstructionMode("visual")}
+                        className={`px-2 py-0.5 text-[11px] ${
+                          instructionEditMode === "visual"
+                            ? "bg-[#141312] text-white font-medium"
+                            : "text-[#5C5851] hover:text-[#141312]"
+                        }`}
                       >
-                        ✕
+                        List
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleInstructionMode("text")}
+                        className={`px-2 py-0.5 text-[11px] ${
+                          instructionEditMode === "text"
+                            ? "bg-[#141312] text-white font-medium"
+                            : "text-[#5C5851] hover:text-[#141312]"
+                        }`}
+                      >
+                        Paste / Text
                       </button>
                     </div>
-                  ))}
+
+                    {instructionEditMode === "visual" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const stepCount = (previewRecipe.instructions?.length || 0) + 1;
+                          const newStep: InstructionStep = {
+                            id: `step-${Date.now()}`,
+                            stepNumber: stepCount,
+                            instruction: "",
+                          };
+                          setPreviewRecipe({
+                            ...previewRecipe,
+                            instructions: [...(previewRecipe.instructions || []), newStep],
+                          });
+                        }}
+                        className="text-[11px] text-[#5C5851] hover:text-[#141312] underline"
+                      >
+                        + add step
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                {instructionEditMode === "text" ? (
+                  <div>
+                    <textarea
+                      rows={8}
+                      value={instructionBulkText}
+                      onChange={(e) => setInstructionBulkText(e.target.value)}
+                      placeholder={`1. Mix the dry ingredients together in a bowl.\n\n2. Add cold butter and knead until smooth.\n\n3. Bake at 375F for 25 minutes.`}
+                      className="w-full bg-white border border-[#D8D2C6] p-3 text-xs text-[#141312] font-mono leading-relaxed focus:border-[#141312] focus:outline-none"
+                    />
+                    <p className="mt-1 text-[11px] text-[#8E877C]">
+                      Separate steps with numbers (e.g. 1., 2.) or blank lines. Timers (e.g. "for 20 minutes") are automatically detected.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-48 overflow-y-auto bg-white p-3 border border-[#D8D2C6]">
+                    {previewRecipe.instructions?.map((step, i) => (
+                      <div key={step.id} className="flex items-start gap-2 text-xs">
+                        <span className="text-[#8E877C] w-4 mt-1">{i + 1}.</span>
+                        <textarea
+                          rows={2}
+                          value={step.instruction}
+                          onChange={(e) => {
+                            const updated = [...(previewRecipe.instructions || [])];
+                            const text = e.target.value;
+                            updated[i] = {
+                              ...updated[i],
+                              instruction: text,
+                              timerMinutes: extractTimerMinutes(text),
+                            };
+                            setPreviewRecipe({ ...previewRecipe, instructions: updated });
+                          }}
+                          placeholder="Describe the technique for this step..."
+                          className="flex-1 border border-[#DFDAD0] p-1.5 text-[#141312] focus:border-[#141312] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = (previewRecipe.instructions || [])
+                              .filter((_, idx) => idx !== i)
+                              .map((s, idx) => ({ ...s, stepNumber: idx + 1 }));
+                            setPreviewRecipe({ ...previewRecipe, instructions: updated });
+                          }}
+                          className="text-[#8E877C] hover:text-red-800 mt-1"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
