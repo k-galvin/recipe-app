@@ -4,13 +4,14 @@ import { Recipe } from "@/types/recipe";
 export async function POST(req: Request) {
   try {
     const { prompt, recipes, apiKey } = await req.json();
+    const effectiveApiKey = apiKey || process.env.GEMINI_API_KEY;
 
     if (!prompt) {
       return NextResponse.json({ error: "Prompt is required" }, { status: 400 });
     }
 
     // 1. If Gemini API key is provided, use Google AI Studio Gemini 2.5 Flash
-    if (apiKey) {
+    if (effectiveApiKey) {
       const recipeSummaries = (recipes || []).map((r: Recipe) => ({
         id: r.id,
         title: r.title,
@@ -33,7 +34,7 @@ Instructions:
 - Keep formatting clean with short paragraphs or minimal bullet points. Avoid robotic lists or corporate tone.`;
 
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${effectiveApiKey}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },

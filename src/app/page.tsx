@@ -3,6 +3,12 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Recipe } from "@/types/recipe";
 import { getStoredRecipes, saveRecipes } from "@/lib/storage";
+import {
+  isSupabaseConfigured,
+  fetchSupabaseRecipes,
+  upsertSupabaseRecipe,
+  deleteSupabaseRecipe,
+} from "@/lib/supabase";
 import { Navigation } from "@/components/Navigation";
 import { RecipeCard } from "@/components/RecipeCard";
 import { RecipeModal } from "@/components/RecipeModal";
@@ -24,10 +30,22 @@ export default function HomePage() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
 
-  // Load recipes from storage on mount
+  // Load recipes from storage on mount & sync with Supabase if available
   useEffect(() => {
     const loaded = getStoredRecipes();
     setRecipes(loaded);
+
+    if (isSupabaseConfigured()) {
+      fetchSupabaseRecipes().then((remoteRecipes) => {
+        if (remoteRecipes && remoteRecipes.length > 0) {
+          setRecipes(remoteRecipes);
+          saveRecipes(remoteRecipes);
+        } else if (remoteRecipes && remoteRecipes.length === 0 && loaded.length > 0) {
+          // Initial population: upload local starter recipes to empty Supabase table
+          loaded.forEach((r) => upsertSupabaseRecipe(r));
+        }
+      });
+    }
   }, []);
 
   function updateRecipes(newRecipes: Recipe[]) {
@@ -47,22 +65,37 @@ export default function HomePage() {
     if (viewingRecipe && viewingRecipe.id === recipeToSave.id) {
       setViewingRecipe(recipeToSave);
     }
+    // Asynchronously push to Supabase
+    if (isSupabaseConfigured()) {
+      upsertSupabaseRecipe(recipeToSave);
+    }
   }
 
   function handleDeleteRecipe(id: string) {
     const updated = recipes.filter((r) => r.id !== id);
     updateRecipes(updated);
     setViewingRecipe(null);
+    if (isSupabaseConfigured()) {
+      deleteSupabaseRecipe(id);
+    }
   }
 
   function handleToggleFavorite(id: string, e: React.MouseEvent) {
     e.stopPropagation();
-    const updated = recipes.map((r) =>
-      r.id === id ? { ...r, favorite: !r.favorite } : r
-    );
+    let updatedTarget: Recipe | null = null;
+    const updated = recipes.map((r) => {
+      if (r.id === id) {
+        updatedTarget = { ...r, favorite: !r.favorite };
+        return updatedTarget;
+      }
+      return r;
+    });
     updateRecipes(updated);
     if (viewingRecipe && viewingRecipe.id === id) {
       setViewingRecipe({ ...viewingRecipe, favorite: !viewingRecipe.favorite });
+    }
+    if (updatedTarget && isSupabaseConfigured()) {
+      upsertSupabaseRecipe(updatedTarget);
     }
   }
 

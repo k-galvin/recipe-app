@@ -60,16 +60,20 @@ export function ImportModal({
     setErrorMessage(null);
     try {
       const settings = getStoredSettings();
-      let parsed: Partial<Recipe>;
+      const res = await fetch("/api/parse-text", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: rawTextInput,
+          apiKey: settings.geminiApiKey,
+        }),
+      });
 
-      if (settings.geminiApiKey) {
-        parsed = await parseWithGemini(rawTextInput, settings.geminiApiKey);
-      } else {
-        parsed = parseRecipeFromTextFallback(rawTextInput);
-      }
-      setPreviewRecipe(parsed);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to parse text");
+      setPreviewRecipe(data.recipe);
     } catch (err: any) {
-      console.warn("Gemini parse failed, falling back to local text parser:", err);
+      console.warn("Parse failed, falling back to local parser:", err);
       const fallback = parseRecipeFromTextFallback(rawTextInput);
       setPreviewRecipe(fallback);
     } finally {

@@ -16,6 +16,7 @@ function parseDurationToMinutes(duration?: string): number | undefined {
 export async function POST(req: Request) {
   try {
     const { url, geminiKey } = await req.json();
+    const effectiveGeminiKey = geminiKey || process.env.GEMINI_API_KEY;
 
     if (!url || typeof url !== "string") {
       return NextResponse.json({ error: "A valid URL is required" }, { status: 400 });
@@ -172,9 +173,9 @@ export async function POST(req: Request) {
       .trim()
       .slice(0, 10000); // Truncate to reasonable length
 
-    if (geminiKey) {
+    if (effectiveGeminiKey) {
       try {
-        const geminiRecipe = await parseWithGemini(strippedText, geminiKey, true);
+        const geminiRecipe = await parseWithGemini(strippedText, effectiveGeminiKey, true);
         return NextResponse.json({
           recipe: {
             ...geminiRecipe,
