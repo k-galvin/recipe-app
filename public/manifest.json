@@ -1,0 +1,16 @@
+{
+  "name": "Mise — Recipe Repository",
+  "short_name": "Mise",
+  "description": "Quiet, minimalist recipe repository and kitchen companion.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F1EFEA",
+  "theme_color": "#F1EFEA",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
