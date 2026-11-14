@@ -86,6 +86,24 @@ export function RecipeModal({
               </p>
             )}
 
+            {recipe.sourceUrl ? (
+              <p className="mt-2 text-xs text-[#8E877C]">
+                Source:{" "}
+                <a
+                  href={recipe.sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#141312] underline underline-offset-3 decoration-[#DFDAD0] hover:decoration-[#141312] transition-colors"
+                >
+                  {recipe.source || "Original Publication"} ↗
+                </a>
+              </p>
+            ) : recipe.source ? (
+              <p className="mt-2 text-xs text-[#8E877C]">
+                Source: <span className="text-[#141312]">{recipe.source}</span>
+              </p>
+            ) : null}
+
             {/* Metrics */}
             <div className="mt-6 pt-3 pb-3 border-y border-[#DFDAD0] flex items-center gap-6 text-xs text-[#5C5851]">
               {recipe.prepTimeMinutes ? (

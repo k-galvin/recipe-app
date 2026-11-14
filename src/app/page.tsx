@@ -17,6 +17,8 @@ import { ImportModal } from "@/components/ImportModal";
 import { SuggestionsDrawer } from "@/components/SuggestionsDrawer";
 import { SettingsModal } from "@/components/SettingsModal";
 
+const CORE_CATEGORIES = ["All", "Favorites", "Morning", "Bread", "Pastry", "Sweets", "Savory"];
+
 export default function HomePage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -98,11 +100,21 @@ export default function HomePage() {
     }
   }
 
-  // Extract all unique tags
-  const allTags = useMemo(() => {
-    const set = new Set<string>();
-    recipes.forEach((r) => r.tags.forEach((t) => set.add(t)));
-    return Array.from(set);
+  // Extract all categories, prioritizing clean core categories
+  const allCategories = useMemo(() => {
+    const presentCore = CORE_CATEGORIES.filter((cat) => {
+      if (cat === "All") return true;
+      if (cat === "Favorites") return recipes.some((r) => r.favorite);
+      return recipes.some((r) => r.tags.includes(cat));
+    });
+    // Append any user-created custom tags that are not in core categories
+    const extraTags = new Set<string>();
+    recipes.forEach((r) =>
+      r.tags.forEach((t) => {
+        if (!CORE_CATEGORIES.includes(t)) extraTags.add(t);
+      })
+    );
+    return [...presentCore, ...Array.from(extraTags)];
   }, [recipes]);
 
   // Filtered recipes
@@ -147,33 +159,45 @@ export default function HomePage() {
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 sm:py-14 space-y-10">
-        {/* Editorial Masthead / Index Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-6 pb-4 border-b border-[#DFDAD0]">
-          <div>
+        {/* Editorial Masthead & Clean Category Index */}
+        <div className="space-y-5 pb-5 border-b border-[#DFDAD0]">
+          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
             <h1 className="font-editorial text-3xl sm:text-4xl font-normal tracking-tight text-[#141312]">
               daytime cooking
             </h1>
-            <p className="mt-1 text-xs text-[#8E877C] tracking-wide font-light">
+            <p className="text-xs text-[#8E877C] tracking-wide font-light">
               a quiet repository of dishes, seasonal methods & notes
             </p>
           </div>
 
-          {/* Understated Category Filter Links (no colored pills) */}
-          <div className="flex items-center gap-4 text-xs overflow-x-auto pb-1 sm:pb-0">
-            {["All", "Favorites", ...allTags].map((tag) => (
-              <button
-                key={tag}
-                onClick={() => setSelectedTag(tag)}
-                className={`whitespace-nowrap transition-colors pb-0.5 ${
-                  selectedTag === tag
-                    ? "text-[#141312] border-b border-[#141312] font-medium"
-                    : "text-[#8E877C] hover:text-[#141312]"
-                }`}
-              >
-                {tag.toLowerCase()}
-              </button>
-            ))}
-          </div>
+          {/* Clean, Wrap-Friendly Editorial Categories */}
+          <nav aria-label="Recipe categories" className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs pt-1">
+            {allCategories.map((cat) => {
+              const count =
+                cat === "All"
+                  ? recipes.length
+                  : cat === "Favorites"
+                  ? recipes.filter((r) => r.favorite).length
+                  : recipes.filter((r) => r.tags.includes(cat)).length;
+
+              return (
+                <button
+                  key={cat}
+                  onClick={() => setSelectedTag(cat)}
+                  className={`inline-flex items-center gap-1.5 transition-colors py-0.5 ${
+                    selectedTag === cat
+                      ? "text-[#141312] border-b border-[#141312] font-medium"
+                      : "text-[#8E877C] hover:text-[#141312]"
+                  }`}
+                >
+                  <span>{cat.toLowerCase()}</span>
+                  <span className="text-[10px] text-[#A69E91] font-mono">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
         </div>
 
         {/* Recipe Grid */}
