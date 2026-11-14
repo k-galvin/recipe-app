@@ -2,9 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { getStoredSettings, saveSettings, exportRecipesAsJson, importRecipesFromJson } from "@/lib/storage";
-import { INITIAL_RECIPES } from "@/data/initialRecipes";
 import { Recipe } from "@/types/recipe";
-import { isSupabaseConfigured } from "@/lib/supabase";
+import { isSupabaseConfigured, fetchSupabaseRecipes } from "@/lib/supabase";
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -101,9 +100,15 @@ WITH CHECK (true);`;
     reader.readAsText(file);
   }
 
-  function handleResetDefault() {
-    if (confirm("Reset recipe repository to the Copenhagen starter collection?")) {
-      onRecipesUpdated(INITIAL_RECIPES);
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  async function handleRefreshFromCloud() {
+    if (!supabaseActive) return;
+    setIsSyncing(true);
+    const remote = await fetchSupabaseRecipes();
+    setIsSyncing(false);
+    if (remote) {
+      onRecipesUpdated(remote);
       onClose();
     }
   }
@@ -196,16 +201,19 @@ WITH CHECK (true);`;
           )}
         </div>
 
-        {/* Reset */}
-        <div className="pt-4 border-t border-[#DFDAD0] flex justify-between items-center text-xs">
-          <span className="text-[#8E877C]">Reset collection?</span>
-          <button
-            onClick={handleResetDefault}
-            className="text-[#8E877C] hover:text-red-800 underline underline-offset-2"
-          >
-            restore starter recipes
-          </button>
-        </div>
+        {/* Cloud Sync Status */}
+        {supabaseActive && (
+          <div className="pt-4 border-t border-[#DFDAD0] flex justify-between items-center text-xs">
+            <span className="text-[#5C5851]">Database: Supabase Archival</span>
+            <button
+              onClick={handleRefreshFromCloud}
+              disabled={isSyncing}
+              className="text-[#141312] hover:text-[#5B6651] underline underline-offset-2 disabled:opacity-50"
+            >
+              {isSyncing ? "refreshing..." : "refresh recipes from cloud"}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

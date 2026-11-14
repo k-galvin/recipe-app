@@ -1,5 +1,4 @@
 import { Recipe } from "@/types/recipe";
-import { INITIAL_RECIPES } from "@/data/initialRecipes";
 
 const STORAGE_KEY = "mise_recipes_v7";
 const SETTINGS_KEY = "atelier_settings_v1";
@@ -11,19 +10,18 @@ export interface UserSettings {
 
 export function getStoredRecipes(): Recipe[] {
   if (typeof window === "undefined") {
-    return INITIAL_RECIPES;
+    return [];
   }
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_RECIPES));
-      return INITIAL_RECIPES;
+      return [];
     }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : INITIAL_RECIPES;
+    return Array.isArray(parsed) ? parsed : [];
   } catch (err) {
     console.error("Failed to load recipes from localStorage:", err);
-    return INITIAL_RECIPES;
+    return [];
   }
 }
 

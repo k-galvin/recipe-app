@@ -30,19 +30,18 @@ export default function HomePage() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
 
-  // Load recipes from storage on mount & sync with Supabase if available
+  // Load recipes from local cache on mount & fetch authoritative data from Supabase
   useEffect(() => {
-    const loaded = getStoredRecipes();
-    setRecipes(loaded);
+    const cached = getStoredRecipes();
+    if (cached.length > 0) {
+      setRecipes(cached);
+    }
 
     if (isSupabaseConfigured()) {
       fetchSupabaseRecipes().then((remoteRecipes) => {
-        if (remoteRecipes && remoteRecipes.length > 0) {
+        if (remoteRecipes !== null) {
           setRecipes(remoteRecipes);
           saveRecipes(remoteRecipes);
-        } else if (remoteRecipes && remoteRecipes.length === 0 && loaded.length > 0) {
-          // Initial population: upload local starter recipes to empty Supabase table
-          loaded.forEach((r) => upsertSupabaseRecipe(r));
         }
       });
     }
