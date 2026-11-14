@@ -1,7 +1,7 @@
 import { Recipe } from "@/types/recipe";
 import { INITIAL_RECIPES } from "@/data/initialRecipes";
 
-const STORAGE_KEY = "atelier_recipes_v4";
+const STORAGE_KEY = "mise_recipes_v5";
 const SETTINGS_KEY = "atelier_settings_v1";
 
 export interface UserSettings {
