@@ -105,3 +105,27 @@ export async function deleteSupabaseRecipe(id: string): Promise<boolean> {
     return false;
   }
 }
+
+export async function uploadRecipeImage(file: File): Promise<string | null> {
+  if (!supabase) return null;
+  try {
+    const fileExt = file.name.split(".").pop() || "jpg";
+    const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+    const filePath = `recipes/${fileName}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from("mise-images")
+      .upload(filePath, file, { cacheControl: "3600", upsert: true });
+
+    if (uploadError) {
+      console.warn("Storage upload failed:", uploadError.message);
+      return null;
+    }
+
+    const { data } = supabase.storage.from("mise-images").getPublicUrl(filePath);
+    return data.publicUrl;
+  } catch (err) {
+    console.warn("Error uploading image to Supabase:", err);
+    return null;
+  }
+}

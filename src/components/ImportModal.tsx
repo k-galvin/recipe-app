@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Recipe, Ingredient, InstructionStep } from "@/types/recipe";
 import { parseRecipeFromTextFallback, parseWithGemini } from "@/lib/parser";
 import { getStoredSettings } from "@/lib/storage";
+import { uploadRecipeImage } from "@/lib/supabase";
 
 interface ImportModalProps {
   onClose: () => void;
@@ -28,6 +29,32 @@ export function ImportModal({
   const [previewRecipe, setPreviewRecipe] = useState<Partial<Recipe> | null>(
     initialRecipe || null
   );
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  async function handleImageFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    try {
+      // 1. Try uploading to Supabase Storage
+      const uploadedUrl = await uploadRecipeImage(file);
+      if (uploadedUrl) {
+        setPreviewRecipe((prev) => ({ ...prev, imageUrl: uploadedUrl }));
+      } else {
+        // Fallback: read file into data URL
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const dataUrl = event.target?.result as string;
+          setPreviewRecipe((prev) => ({ ...prev, imageUrl: dataUrl }));
+        };
+        reader.readAsDataURL(file);
+      }
+    } catch (err) {
+      console.warn("Failed to process image:", err);
+    } finally {
+      setUploadingImage(false);
+    }
+  }
 
   async function handleImportUrl() {
     if (!urlInput.trim()) return;
@@ -309,15 +336,51 @@ export function ImportModal({
 
               <div>
                 <label className="block text-[10px] uppercase tracking-wider text-[#8E877C] mb-1">
-                  Image URL (optional)
+                  Dish Photograph
                 </label>
-                <input
-                  type="url"
-                  value={previewRecipe.imageUrl || ""}
-                  onChange={(e) => setPreviewRecipe({ ...previewRecipe, imageUrl: e.target.value })}
-                  placeholder="https://..."
-                  className="w-full bg-white border border-[#D8D2C6] px-3 py-1.5 text-xs text-[#5C5851]"
-                />
+                <div className="flex items-start gap-3">
+                  {previewRecipe.imageUrl && (
+                    <div className="w-16 h-16 border border-[#DFDAD0] overflow-hidden shrink-0 bg-[#E8E4DB]">
+                      <img
+                        src={previewRecipe.imageUrl}
+                        alt="Preview"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex-1 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <label className="cursor-pointer px-3 py-1.5 text-xs text-[#141312] bg-white border border-[#D8D2C6] hover:border-[#141312] transition-colors inline-flex items-center gap-1.5">
+                        <span>{uploadingImage ? "uploading..." : "Choose Photo (Camera / Files)"}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageFileSelect}
+                          className="hidden"
+                          disabled={uploadingImage}
+                        />
+                      </label>
+                      {previewRecipe.imageUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewRecipe({ ...previewRecipe, imageUrl: "" })}
+                          className="text-xs text-[#8E877C] hover:text-red-800"
+                        >
+                          remove
+                        </button>
+                      )}
+                    </div>
+
+                    <input
+                      type="url"
+                      value={previewRecipe.imageUrl || ""}
+                      onChange={(e) => setPreviewRecipe({ ...previewRecipe, imageUrl: e.target.value })}
+                      placeholder="or paste web image link: https://..."
+                      className="w-full bg-white border border-[#D8D2C6] px-3 py-1 text-xs text-[#5C5851]"
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* Ingredients preview */}
