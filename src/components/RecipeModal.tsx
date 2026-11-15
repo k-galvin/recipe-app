@@ -37,6 +37,22 @@ export function RecipeModal({
     return groups;
   }, [recipe.ingredients]);
 
+  const groupedInstructions = useMemo(() => {
+    const groups: { section: string | null; steps: typeof recipe.instructions }[] = [];
+    let currentGroup: { section: string | null; steps: typeof recipe.instructions } | null = null;
+
+    for (const step of recipe.instructions) {
+      const sec = step.section?.trim() || null;
+      if (!currentGroup || currentGroup.section !== sec) {
+        currentGroup = { section: sec, steps: [step] };
+        groups.push(currentGroup);
+      } else {
+        currentGroup.steps.push(step);
+      }
+    }
+    return groups;
+  }, [recipe.instructions]);
+
   return (
     <div className="fixed inset-0 z-40 bg-[#141312]/30 backdrop-blur-2xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       <div className="bg-[#FAF9F7] w-full max-w-3xl border border-[#DFDAD0] shadow-xl my-auto max-h-[92vh] flex flex-col">
@@ -210,25 +226,36 @@ export function RecipeModal({
               <h3 className="font-editorial text-lg text-[#141312] mb-4">
                 Method
               </h3>
-              <ol className="space-y-6">
-                {recipe.instructions.map((step) => (
-                  <li key={step.id} className="flex items-start gap-4 pb-4 border-b border-[#EFECE5]">
-                    <span className="font-editorial text-base text-[#8E877C] w-5 shrink-0">
-                      {step.stepNumber}.
-                    </span>
-                    <div className="flex-1">
-                      <p className="font-editorial text-base text-[#141312] leading-relaxed">
-                        {step.instruction}
-                      </p>
-                      {step.timerMinutes && (
-                        <span className="inline-block mt-2 text-[11px] text-[#5C5851] border border-[#D8D2C6] px-2 py-0.5">
-                          {step.timerMinutes} mins
-                        </span>
-                      )}
-                    </div>
-                  </li>
+              <div className="space-y-6">
+                {groupedInstructions.map((group, gIdx) => (
+                  <div key={gIdx} className={gIdx > 0 ? "pt-2" : ""}>
+                    {group.section && (
+                      <h4 className="text-[10px] font-medium tracking-[0.15em] uppercase text-[#8E877C] mb-3 pb-1 border-b border-[#EFECE5]">
+                        {group.section}
+                      </h4>
+                    )}
+                    <ol className="space-y-4">
+                      {group.steps.map((step) => (
+                        <li key={step.id} className="flex items-start gap-4 pb-4 border-b border-[#EFECE5] last:border-b-0">
+                          <span className="font-editorial text-base text-[#8E877C] w-6 shrink-0">
+                            {step.stepNumber}.
+                          </span>
+                          <div className="flex-1">
+                            <p className="font-editorial text-base text-[#141312] leading-relaxed">
+                              {step.instruction}
+                            </p>
+                            {step.timerMinutes && (
+                              <span className="inline-block mt-2 text-[11px] text-[#5C5851] border border-[#D8D2C6] px-2 py-0.5">
+                                {step.timerMinutes} mins
+                              </span>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
                 ))}
-              </ol>
+              </div>
             </div>
           </div>
         </div>

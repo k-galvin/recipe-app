@@ -12,6 +12,7 @@ export interface InstructionStep {
   stepNumber: number;
   instruction: string;
   timerMinutes?: number | null;
+  section?: string | null;
 }
 
 export interface Recipe {

@@ -67,20 +67,47 @@ function parseIngredientsFromText(text: string): Ingredient[] {
   return result;
 }
 
-// Convert instructions array to plain text
+// Convert instructions array to plain text with optional phase headers
 function formatInstructionsToText(instructions: InstructionStep[]): string {
-  return instructions.map((s) => `${s.stepNumber}. ${s.instruction}`).join("\n\n");
+  let out = "";
+  let currentSection: string | null = null;
+
+  for (const s of instructions) {
+    const sec = s.section?.trim() || null;
+    if (sec && sec !== currentSection) {
+      if (out.length > 0) out += "\n\n";
+      out += `[${sec}]\n`;
+      currentSection = sec;
+    }
+    if (out.length > 0 && !out.endsWith("\n\n") && !out.endsWith("\n")) {
+      out += "\n\n";
+    }
+    out += `${s.stepNumber}. ${s.instruction}`;
+  }
+  return out.trim();
 }
 
-// Parse human-typed or pasted text into InstructionStep array
+// Parse human-typed or pasted text into InstructionStep array with sections
 function parseInstructionsFromText(text: string): InstructionStep[] {
-  const rawBlocks = text.split(/\n\s*\n/).map((b) => b.trim()).filter((b) => b.length > 0);
-  const lines = rawBlocks.length > 1 ? rawBlocks : text.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
+  const lines = text.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
   const steps: InstructionStep[] = [];
   let stepNum = 1;
+  let currentSection: string | null = null;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
+    const isHeader =
+      /^\[.+\]$/.test(line) ||
+      /^#{1,4}\s+/.test(line) ||
+      (line.endsWith(":") && !/^\d/.test(line)) ||
+      /^(?:build|mix|pan prep|room-temperature|room temperature|proof|bake|de-mold|cure|assemble|prep|finish|chill|cool|serve)(?:\s+.*)?$/i.test(line);
+
+    if (isHeader) {
+      const headerName = line.replace(/^[#*-\s]+/, "").replace(/^[:\s]+|[:\s]+$/g, "").replace(/^\[|\]$/g, "").trim();
+      currentSection = headerName.toLowerCase() === "general" || headerName.toLowerCase() === "instructions" ? null : headerName;
+      continue;
+    }
+
     const cleaned = line.replace(/^[\d.)\-\s]+/, "").trim();
     if (cleaned.length > 2) {
       steps.push({
@@ -88,6 +115,7 @@ function parseInstructionsFromText(text: string): InstructionStep[] {
         stepNumber: stepNum,
         instruction: cleaned,
         timerMinutes: extractTimerMinutes(cleaned),
+        section: currentSection,
       });
       stepNum++;
     }
@@ -940,10 +968,40 @@ export function ImportModal({
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-2 max-h-48 overflow-y-auto bg-white p-3 border border-[#D8D2C6]">
+                  <div className="space-y-2 max-h-56 overflow-y-auto bg-white p-3 border border-[#D8D2C6]">
                     {previewRecipe.instructions?.map((step, i) => (
-                      <div key={step.id} className="flex items-start gap-2 text-xs">
-                        <span className="text-[#8E877C] w-4 mt-1">{i + 1}.</span>
+                      <div key={step.id} className="border border-[#EFECE5] p-2 bg-[#FAF8F4]/30 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-1.5 flex-1">
+                            <span className="text-[#8E877C] font-editorial text-sm w-4 shrink-0">
+                              {i + 1}.
+                            </span>
+                            <input
+                              type="text"
+                              value={step.section || ""}
+                              onChange={(e) => {
+                                const updated = [...(previewRecipe.instructions || [])];
+                                updated[i] = { ...updated[i], section: e.target.value.trim() || null };
+                                setPreviewRecipe({ ...previewRecipe, instructions: updated });
+                              }}
+                              placeholder="Phase / Step header (e.g. Build Levain, Mix Dough, Bake)"
+                              className="text-[11px] text-[#5C5851] bg-white border border-[#E5E0D5] px-1.5 py-0.5 w-60 focus:border-[#141312] focus:outline-none"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const updated = (previewRecipe.instructions || [])
+                                .filter((_, idx) => idx !== i)
+                                .map((s, idx) => ({ ...s, stepNumber: idx + 1 }));
+                              setPreviewRecipe({ ...previewRecipe, instructions: updated });
+                            }}
+                            className="text-[#8E877C] hover:text-red-800 px-1"
+                            title="Delete step"
+                          >
+                            ✕
+                          </button>
+                        </div>
                         <textarea
                           rows={2}
                           value={step.instruction}
@@ -958,20 +1016,8 @@ export function ImportModal({
                             setPreviewRecipe({ ...previewRecipe, instructions: updated });
                           }}
                           placeholder="Describe the technique for this step..."
-                          className="flex-1 border border-[#DFDAD0] p-1.5 text-[#141312] focus:border-[#141312] focus:outline-none"
+                          className="w-full bg-white border border-[#DFDAD0] p-1.5 text-xs text-[#141312] focus:border-[#141312] focus:outline-none"
                         />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const updated = (previewRecipe.instructions || [])
-                              .filter((_, idx) => idx !== i)
-                              .map((s, idx) => ({ ...s, stepNumber: idx + 1 }));
-                            setPreviewRecipe({ ...previewRecipe, instructions: updated });
-                          }}
-                          className="text-[#8E877C] hover:text-red-800 mt-1"
-                        >
-                          ✕
-                        </button>
                       </div>
                     ))}
                   </div>

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { parseRecipeFromTextFallback, parseWithGemini } from "@/lib/parser";
+import { parseRecipeFromTextFallback, parseWithGemini, extractTimerMinutes } from "@/lib/parser";
 import { Recipe, Ingredient, InstructionStep } from "@/types/recipe";
 
 // Helper to convert ISO 8601 durations like PT20M, PT1H30M to minutes
@@ -11,6 +11,81 @@ function parseDurationToMinutes(duration?: string): number | undefined {
   const minutes = parseInt(match[2] || "0", 10);
   const total = hours * 60 + minutes;
   return total > 0 ? total : undefined;
+}
+
+// Decode standard HTML entities and unicode numeric entities
+function decodeHtmlEntities(text: string): string {
+  if (!text) return "";
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#176;/g, "°")
+    .replace(/&#x2022;/g, "•")
+    .replace(/&#x2B;/g, "+")
+    .replace(/&#xF8;/gi, "ø")
+    .replace(/&#xE5;/gi, "å")
+    .replace(/&#xE6;/gi, "æ")
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+}
+
+// Check if a line inside an ingredients list is actually a section heading
+function isIngredientSectionHeader(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed) return false;
+  if (/^\[.+\]$/.test(trimmed)) return true;
+  if (trimmed.endsWith(":") && !/^\d/.test(trimmed)) return true;
+  if (trimmed.toLowerCase().startsWith("for the ")) return true;
+  if (
+    /^(?:levain|soaker|grain soaker|pan prep|crust|dough|filling|glaze|frosting|sauce|dressing|topping|marinade|batter|fonduta|pasta|syrup|garnish)(?:\s*\([^)]*\))?:?$/i.test(
+      trimmed
+    )
+  ) {
+    return true;
+  }
+  // Short title without numbers or common culinary units
+  if (
+    !/^\d/.test(trimmed) &&
+    !/^(?:pinch|dash|handful|splash|clove|few)/i.test(trimmed) &&
+    trimmed.length < 45 &&
+    !/\b(?:g|ml|tbsp|tsp|cup|cups|oz|lb|pound|teaspoon|tablespoon|pinch|pieces?|slices?)\b/i.test(
+      trimmed
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+// Check if an item in instructions is a phase or step section header
+function isInstructionPhaseHeader(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed) return false;
+  if (/^\[.+\]$/.test(trimmed)) return true;
+  if (
+    /^(?:build|mix|pan prep|room-temperature|room temperature|proof|bake|de-mold|cure|assemble|prep|finish|chill|cool|serve)(?:\s+.*)?$/i.test(
+      trimmed
+    ) &&
+    trimmed.length < 55 &&
+    !trimmed.endsWith(".") &&
+    !/^(?:in a|add |whisk |pour |combine |with |using |scatter |place |generously |bake at|cook for)/i.test(
+      trimmed
+    )
+  ) {
+    return true;
+  }
+  if (
+    trimmed.length < 40 &&
+    (trimmed.endsWith(":") || /^(?:step|phase|part)\s+\d+/i.test(trimmed)) &&
+    !trimmed.endsWith(".")
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export async function POST(req: Request) {
@@ -40,8 +115,12 @@ export async function POST(req: Request) {
     }
 
     const html = await response.text();
+    const parsedUrl = new URL(url);
+    const domainHost = parsedUrl.hostname.replace(/^www\./, "");
 
+    // -------------------------------------------------------------
     // 1. Try to find Schema.org ld+json Recipe
+    // -------------------------------------------------------------
     const jsonLdRegex = /<script\s+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
     let match;
     let foundRecipeData: any = null;
@@ -74,9 +153,8 @@ export async function POST(req: Request) {
     }
 
     if (foundRecipeData) {
-      // Parse Schema.org directly
-      const title = foundRecipeData.name || "Imported Recipe";
-      const summary = foundRecipeData.description || "";
+      const title = decodeHtmlEntities(foundRecipeData.name || "Imported Recipe");
+      const summary = decodeHtmlEntities(foundRecipeData.description || "");
       let imageUrl = "";
       if (typeof foundRecipeData.image === "string") {
         imageUrl = foundRecipeData.image;
@@ -104,26 +182,18 @@ export async function POST(req: Request) {
       let currentSection: string | null = null;
 
       for (let idx = 0; idx < rawIngredients.length; idx++) {
-        const ingStr = String(rawIngredients[idx] || "").trim();
-        if (!ingStr) continue;
+        const rawIngStr = decodeHtmlEntities(String(rawIngredients[idx] || "")).trim();
+        if (!rawIngStr) continue;
 
-        // Check if item is actually a section heading (e.g. "For the crust:", "[Filling]")
-        const isHeader =
-          /^\[.+\]$/.test(ingStr) ||
-          /^#{1,4}\s+/.test(ingStr) ||
-          (ingStr.endsWith(":") && !/^\d/.test(ingStr)) ||
-          ingStr.toLowerCase().startsWith("for the ") ||
-          /^(?:crust|dough|filling|glaze|frosting|sauce|dressing|topping|marinade|batter|fonduta|pasta|syrup|garnish):?$/i.test(ingStr);
-
-        if (isHeader) {
-          currentSection = ingStr.replace(/^[#*-\s]+/, "").replace(/[:\[\]]/g, "").trim();
+        if (isIngredientSectionHeader(rawIngStr)) {
+          currentSection = rawIngStr.replace(/^[#*-\s]+/, "").replace(/^[:\s]+|[:\s]+$/g, "").trim();
           continue;
         }
 
         ingredients.push({
           id: `ing-${idx + 1}-${Date.now()}`,
-          name: ingStr,
-          originalText: ingStr,
+          name: rawIngStr,
+          originalText: rawIngStr,
           section: currentSection,
         });
       }
@@ -131,27 +201,45 @@ export async function POST(req: Request) {
       // Instructions
       const rawInstructions = foundRecipeData.recipeInstructions || [];
       const instructions: InstructionStep[] = [];
-
       let stepNum = 1;
+      let currentStepSection: string | null = null;
+
       const processStep = (item: any) => {
         let text = "";
+        let sectionName = currentStepSection;
         if (typeof item === "string") {
           text = item;
         } else if (item.text) {
           text = item.text;
+          if (item.name && item["@type"] === "HowToSection") {
+            currentStepSection = decodeHtmlEntities(item.name);
+            sectionName = currentStepSection;
+          }
         } else if (item.itemListElement && Array.isArray(item.itemListElement)) {
+          if (item.name) {
+            currentStepSection = decodeHtmlEntities(item.name);
+          }
           item.itemListElement.forEach(processStep);
           return;
         }
+
         if (text) {
-          const cleanText = text.replace(/<[^>]*>/g, "").trim();
-          instructions.push({
-            id: `step-${stepNum}-${Date.now()}`,
-            stepNumber: stepNum,
-            instruction: cleanText,
-            timerMinutes: null,
-          });
-          stepNum++;
+          const cleanText = decodeHtmlEntities(text.replace(/<[^>]*>/g, "")).trim();
+          if (cleanText) {
+            if (isInstructionPhaseHeader(cleanText)) {
+              currentStepSection = cleanText.replace(/^[#*-\s]+/, "").replace(/^[:\s]+|[:\s]+$/g, "").trim();
+              return;
+            }
+
+            instructions.push({
+              id: `step-${stepNum}-${Date.now()}`,
+              stepNumber: stepNum,
+              instruction: cleanText,
+              timerMinutes: extractTimerMinutes(cleanText),
+              section: currentStepSection,
+            });
+            stepNum++;
+          }
         }
       };
 
@@ -161,9 +249,9 @@ export async function POST(req: Request) {
         processStep(rawInstructions);
       }
 
-      let source = new URL(url).hostname.replace(/^www\./, "");
+      let source = domainHost;
       if (foundRecipeData.author?.name) {
-        source = foundRecipeData.author.name;
+        source = decodeHtmlEntities(foundRecipeData.author.name);
       }
 
       return NextResponse.json({
@@ -175,34 +263,180 @@ export async function POST(req: Request) {
           prepTimeMinutes,
           cookTimeMinutes,
           servings,
-          tags: ["Imported", "Web"],
+          tags: ["Savory"],
           imageUrl: imageUrl || undefined,
           ingredients,
           instructions,
         },
-        method: "schema.org",
+        method: "schema.org-jsonld",
       });
     }
 
-    // 2. If no Schema.org, strip HTML and try Gemini (if key available) or fallback
-    const strippedText = html
+    // -------------------------------------------------------------
+    // 2. Try HTML Microdata / Recipe Keeper Extraction
+    // -------------------------------------------------------------
+    const isMicrodataRecipe =
+      /itemtype=["'][^"']*schema\.org\/Recipe["']/i.test(html) ||
+      /class=["'][^"']*recipe-details[^"']*["']/i.test(html) ||
+      parsedUrl.hostname.includes("recipekeeperonline.com");
+
+    if (isMicrodataRecipe) {
+      // Title
+      const nameMatch =
+        html.match(/<[^>]*itemprop=["']name["'][^>]*>([\s\S]*?)<\/[^>]+>/i) ||
+        html.match(/<meta\s+property=["']og:title["']\s+content=["']([^"']+)["']/i);
+      let title = nameMatch ? decodeHtmlEntities(nameMatch[1].replace(/<[^>]+>/g, "").trim()) : "";
+      title = title.replace(/^Recipe Keeper - /i, "").trim() || "Imported Recipe";
+
+      // Yield / Servings
+      let servings = 2;
+      const yieldMatch = html.match(/itemprop=["']recipeYield["'][^>]*>([\s\S]*?)<\//i);
+      if (yieldMatch) {
+        const yStr = decodeHtmlEntities(yieldMatch[1]);
+        const num = yStr.match(/(\d+)/);
+        if (num) servings = parseInt(num[1], 10);
+      }
+
+      // Times
+      const prepMatch = html.match(
+        /(?:content=["']([^"']+)["'][^>]*itemprop=["']prepTime["']|itemprop=["']prepTime["'][^>]*content=["']([^"']+)["'])/i
+      );
+      const cookMatch = html.match(
+        /(?:content=["']([^"']+)["'][^>]*itemprop=["']cookTime["']|itemprop=["']cookTime["'][^>]*content=["']([^"']+)["'])/i
+      );
+      const prepTimeMinutes = parseDurationToMinutes(prepMatch ? prepMatch[1] || prepMatch[2] : undefined) || 20;
+      const cookTimeMinutes = parseDurationToMinutes(cookMatch ? cookMatch[1] || cookMatch[2] : undefined) || 30;
+
+      // Category
+      const catMatch =
+        html.match(/itemprop=["']recipeCategory["'][^>]*content=["']([^"']+)["']/i) ||
+        html.match(/itemprop=["']recipeCategory["'][^>]*>([\s\S]*?)<\//i);
+      const categoryTag = catMatch ? decodeHtmlEntities(catMatch[1].replace(/<[^>]+>/g, "").trim()) : "Savory";
+
+      // Image
+      let imageUrl: string | undefined = undefined;
+      const photoMatch =
+        html.match(/<img[^>]*class=["'][^"']*recipe-photo[^"']*["'][^>]*src=["']([^"']+)["']/i) ||
+        html.match(/<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']/i) ||
+        html.match(/<img[^>]*itemprop=["']image["'][^>]*src=["']([^"']+)["']/i);
+      if (photoMatch) {
+        const rawUrl = photoMatch[1].trim();
+        if (rawUrl.startsWith("//")) imageUrl = "https:" + rawUrl;
+        else if (rawUrl.startsWith("http://")) imageUrl = rawUrl.replace("http://", "https://");
+        else if (rawUrl.startsWith("/")) imageUrl = `${parsedUrl.protocol}//${parsedUrl.host}${rawUrl}`;
+        else imageUrl = rawUrl;
+      }
+
+      // Notes
+      let notes: string | undefined = undefined;
+      const notesBlock =
+        html.match(/<ul[^>]*itemprop=["']recipeNotes["'][^>]*>([\s\S]*?)<\/ul>/i) ||
+        html.match(/<div[^>]*class=["'][^"']*recipe-notes[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
+      if (notesBlock) {
+        notes = decodeHtmlEntities(notesBlock[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+      }
+
+      // Ingredients
+      const ingRegex = /<li[^>]*itemprop=["'](?:ingredient|recipeIngredient)["'][^>]*>([\s\S]*?)<\/li>/gi;
+      const ingredients: Ingredient[] = [];
+      let currentSection: string | null = null;
+      let im;
+      let ingIdx = 1;
+
+      while ((im = ingRegex.exec(html)) !== null) {
+        const rawLine = decodeHtmlEntities(im[1].replace(/<[^>]+>/g, "").trim());
+        if (!rawLine) continue;
+
+        if (isIngredientSectionHeader(rawLine)) {
+          currentSection = rawLine.replace(/^[#*-\s]+/, "").replace(/^[:\s]+|[:\s]+$/g, "").trim();
+          continue;
+        }
+
+        ingredients.push({
+          id: `ing-${ingIdx++}-${Date.now()}`,
+          name: rawLine,
+          originalText: rawLine,
+          section: currentSection,
+        });
+      }
+
+      // Directions / Instructions
+      const instructions: InstructionStep[] = [];
+      const dirBlockMatch =
+        html.match(/<ul[^>]*itemprop=["']recipeInstructions["'][^>]*>([\s\S]*?)<\/ul>/i) ||
+        html.match(/<ol[^>]*itemprop=["']recipeInstructions["'][^>]*>([\s\S]*?)<\/ol>/i) ||
+        html.match(/<div[^>]*class=["'][^"']*recipe-directions[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
+
+      if (dirBlockMatch) {
+        const stepRegex = /<li[^>]*>([\s\S]*?)<\/li>/gi;
+        let sm;
+        let stepNum = 1;
+        let currentStepSection: string | null = null;
+
+        while ((sm = stepRegex.exec(dirBlockMatch[1])) !== null) {
+          const txt = decodeHtmlEntities(sm[1].replace(/<[^>]+>/g, "").trim());
+          if (!txt) continue;
+
+          if (isInstructionPhaseHeader(txt)) {
+            currentStepSection = txt.replace(/^[#*-\s]+/, "").replace(/^[:\s]+|[:\s]+$/g, "").trim();
+            continue;
+          }
+
+          instructions.push({
+            id: `step-${stepNum}-${Date.now()}`,
+            stepNumber: stepNum++,
+            instruction: txt,
+            timerMinutes: extractTimerMinutes(txt),
+            section: currentStepSection,
+          });
+        }
+      }
+
+      if (ingredients.length > 0 || instructions.length > 0) {
+        return NextResponse.json({
+          recipe: {
+            title,
+            summary: notes ? `From ${domainHost}. ${notes}` : `Recipe imported from ${domainHost}.`,
+            source: domainHost.includes("recipekeeper") ? "Recipe Keeper" : domainHost,
+            sourceUrl: url,
+            prepTimeMinutes,
+            cookTimeMinutes,
+            servings,
+            tags: [categoryTag || "Savory"],
+            imageUrl,
+            ingredients,
+            instructions,
+            notes,
+          },
+          method: "microdata",
+        });
+      }
+    }
+
+    // -------------------------------------------------------------
+    // 3. Fallback: Strip HTML cleanly preserving linebreaks
+    // -------------------------------------------------------------
+    const textWithNewlines = html
       .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
       .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, "")
       .replace(/<nav\b[^<]*(?:(?!<\/nav>)<[^<]*)*<\/nav>/gi, "")
       .replace(/<footer\b[^<]*(?:(?!<\/footer>)<[^<]*)*<\/footer>/gi, "")
+      .replace(/<(?:br|p|div|h[1-6]|li|tr)[^>]*>/gi, "\n")
       .replace(/<[^>]+>/g, " ")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 10000); // Truncate to reasonable length
+      .split("\n")
+      .map((line) => decodeHtmlEntities(line).trim())
+      .filter(Boolean)
+      .join("\n")
+      .slice(0, 12000);
 
     if (effectiveGeminiKey) {
       try {
-        const geminiRecipe = await parseWithGemini(strippedText, effectiveGeminiKey, true);
+        const geminiRecipe = await parseWithGemini(textWithNewlines, effectiveGeminiKey, true);
         return NextResponse.json({
           recipe: {
             ...geminiRecipe,
             sourceUrl: url,
-            source: new URL(url).hostname.replace(/^www\./, ""),
+            source: domainHost,
           },
           method: "gemini",
         });
@@ -211,13 +445,13 @@ export async function POST(req: Request) {
       }
     }
 
-    // 3. Fallback heuristic parser
-    const fallbackRecipe = parseRecipeFromTextFallback(strippedText);
+    // 4. Fallback heuristic parser
+    const fallbackRecipe = parseRecipeFromTextFallback(textWithNewlines);
     return NextResponse.json({
       recipe: {
         ...fallbackRecipe,
         sourceUrl: url,
-        source: new URL(url).hostname.replace(/^www\./, ""),
+        source: domainHost,
       },
       method: "heuristic",
     });

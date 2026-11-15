@@ -334,15 +334,25 @@ export function CookMode({ recipe, onClose }: CookModeProps) {
               {recipe.instructions.map((step, idx) => {
                 const done = !!completedSteps[step.id];
                 const isActive = activeStepIndex === idx;
+                const isNewSection =
+                  step.section &&
+                  (idx === 0 || recipe.instructions[idx - 1]?.section !== step.section);
 
                 return (
-                  <li
-                    key={step.id}
-                    onClick={() => setActiveStepIndex(idx)}
-                    className={`pb-6 border-b border-[#DFDAD0] transition-opacity ${
-                      done ? "opacity-35" : "opacity-100"
-                    }`}
-                  >
+                  <React.Fragment key={step.id}>
+                    {isNewSection && (
+                      <div className="pt-4 pb-2 border-b border-[#E5E0D5]">
+                        <span className="text-[10px] tracking-[0.2em] uppercase text-[#8E877C] font-medium">
+                          {step.section}
+                        </span>
+                      </div>
+                    )}
+                    <li
+                      onClick={() => setActiveStepIndex(idx)}
+                      className={`pb-6 border-b border-[#DFDAD0] transition-opacity ${
+                        done ? "opacity-35" : "opacity-100"
+                      }`}
+                    >
                     <div className="flex items-start justify-between gap-4 mb-2">
                       <span className="font-editorial text-base text-[#8E877C]">
                         {step.stepNumber}.
@@ -377,6 +387,7 @@ export function CookMode({ recipe, onClose }: CookModeProps) {
                       </div>
                     )}
                   </li>
+                  </React.Fragment>
                 );
               })}
             </ol>
