@@ -554,19 +554,34 @@ export function ImportModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] uppercase tracking-wider text-[#8E877C] mb-1">
-                    Source / Bakery / Book
+                    Source / Creator / Book
                   </label>
                   <input
                     type="text"
                     value={previewRecipe.source || ""}
                     onChange={(e) => setPreviewRecipe({ ...previewRecipe, source: e.target.value })}
-                    placeholder="e.g. Gem Home, Atelier September, etc."
+                    placeholder="e.g. Recipe Keeper, Atelier September, NYT"
                     className="w-full bg-white border border-[#D8D2C6] px-3 py-1.5 text-xs text-[#5C5851]"
                   />
                 </div>
+                <div>
+                  <label className="block text-[10px] uppercase tracking-wider text-[#8E877C] mb-1">
+                    Original Recipe Link (URL)
+                  </label>
+                  <input
+                    type="url"
+                    value={previewRecipe.sourceUrl || ""}
+                    onChange={(e) => setPreviewRecipe({ ...previewRecipe, sourceUrl: e.target.value })}
+                    placeholder="https://..."
+                    className="w-full bg-white border border-[#D8D2C6] px-3 py-1.5 text-xs text-[#5C5851]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] uppercase tracking-wider text-[#8E877C] mb-1">
                     Category Tag (e.g. Morning, Bread, Pastry, Sweets, Savory)
@@ -580,23 +595,22 @@ export function ImportModal({
                         tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean),
                       })
                     }
-                    placeholder="Morning, Pastry, etc."
+                    placeholder="Morning, Pastry, Bread, etc."
                     className="w-full bg-white border border-[#D8D2C6] px-3 py-1.5 text-xs text-[#5C5851]"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-[10px] uppercase tracking-wider text-[#8E877C] mb-1">
-                  Description / Note
-                </label>
-                <input
-                  type="text"
-                  value={previewRecipe.summary || ""}
-                  onChange={(e) => setPreviewRecipe({ ...previewRecipe, summary: e.target.value })}
-                  placeholder="Quiet editorial description..."
-                  className="w-full bg-white border border-[#D8D2C6] px-3 py-1.5 text-xs text-[#5C5851]"
-                />
+                <div>
+                  <label className="block text-[10px] uppercase tracking-wider text-[#8E877C] mb-1">
+                    Short Description / Summary
+                  </label>
+                  <input
+                    type="text"
+                    value={previewRecipe.summary || ""}
+                    onChange={(e) => setPreviewRecipe({ ...previewRecipe, summary: e.target.value })}
+                    placeholder="Quiet editorial description..."
+                    className="w-full bg-white border border-[#D8D2C6] px-3 py-1.5 text-xs text-[#5C5851]"
+                  />
+                </div>
               </div>
 
               <div>
@@ -1022,6 +1036,20 @@ export function ImportModal({
                     ))}
                   </div>
                 )}
+              </div>
+
+              {/* Chef / Baker Notes */}
+              <div className="pt-2">
+                <label className="block text-[10px] uppercase tracking-wider text-[#8E877C] mb-1">
+                  Baker / Chef Notes & Substitutions (Optional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={previewRecipe.notes || ""}
+                  onChange={(e) => setPreviewRecipe({ ...previewRecipe, notes: e.target.value })}
+                  placeholder="e.g. Adapted from Atelier September. Do not slice until fully cooled..."
+                  className="w-full bg-white border border-[#D8D2C6] p-2 text-xs text-[#5C5851] focus:border-[#141312] focus:outline-none"
+                />
               </div>
             </div>
           )}
