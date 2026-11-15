@@ -159,6 +159,18 @@ export function ImportModal({
     }
   }, [previewRecipe?.id]);
 
+  useEffect(() => {
+    if (initialRecipe) {
+      setPreviewRecipe(initialRecipe);
+      if (initialRecipe.ingredients) {
+        setIngredientBulkText(formatIngredientsToText(initialRecipe.ingredients));
+      }
+      if (initialRecipe.instructions) {
+        setInstructionBulkText(formatInstructionsToText(initialRecipe.instructions));
+      }
+    }
+  }, [initialRecipe]);
+
   async function handleImageFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
