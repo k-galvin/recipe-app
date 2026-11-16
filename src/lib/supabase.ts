@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, Session } from "@supabase/supabase-js";
 import { Recipe } from "@/types/recipe";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -11,6 +11,55 @@ export const supabase =
 
 export function isSupabaseConfigured(): boolean {
   return !!supabase;
+}
+
+export async function getSupabaseSession(): Promise<Session | null> {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) {
+      console.warn("Supabase session check failed:", error.message);
+      return null;
+    }
+    return data.session ?? null;
+  } catch (err) {
+    console.warn("Error checking Supabase session:", err);
+    return null;
+  }
+}
+
+export async function signInWithSupabase(
+  email: string,
+  password: string
+): Promise<{ session: Session | null; error: string | null }> {
+  if (!supabase) {
+    return { session: null, error: "Supabase is not configured." };
+  }
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+  if (error) {
+    return { session: null, error: error.message };
+  }
+  return { session: data.session ?? null, error: null };
+}
+
+export async function signOutSupabase(): Promise<void> {
+  if (!supabase) return;
+  await supabase.auth.signOut();
+}
+
+export function onSupabaseAuthChange(
+  callback: (session: Session | null) => void
+): () => void {
+  if (!supabase) return () => {};
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange((_event, session) => {
+    callback(session ?? null);
+  });
+  return () => subscription.unsubscribe();
 }
 
 // Convert database row to app Recipe type
@@ -77,6 +126,11 @@ export async function fetchSupabaseRecipes(): Promise<Recipe[] | null> {
 
 export async function upsertSupabaseRecipe(recipe: Recipe): Promise<boolean> {
   if (!supabase) return false;
+  const session = await getSupabaseSession();
+  if (!session?.user) {
+    console.warn("Supabase upsert blocked: active auth session required.");
+    return false;
+  }
   try {
     const row = mapRecipeToRow(recipe);
     const { error } = await supabase.from("mise_recipes").upsert(row);
@@ -93,6 +147,11 @@ export async function upsertSupabaseRecipe(recipe: Recipe): Promise<boolean> {
 
 export async function deleteSupabaseRecipe(id: string): Promise<boolean> {
   if (!supabase) return false;
+  const session = await getSupabaseSession();
+  if (!session?.user) {
+    console.warn("Supabase delete blocked: active auth session required.");
+    return false;
+  }
   try {
     const { error } = await supabase.from("mise_recipes").delete().eq("id", id);
     if (error) {
@@ -108,6 +167,11 @@ export async function deleteSupabaseRecipe(id: string): Promise<boolean> {
 
 export async function uploadRecipeImage(file: File): Promise<string | null> {
   if (!supabase) return null;
+  const session = await getSupabaseSession();
+  if (!session?.user) {
+    console.warn("Storage upload blocked: active auth session required.");
+    return null;
+  }
   try {
     const fileExt = file.name.split(".").pop() || "jpg";
     const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;

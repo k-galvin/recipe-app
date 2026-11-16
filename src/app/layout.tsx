@@ -18,6 +18,10 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "Mise — Recipe Repository",
   description: "A calm, minimalist recipe repository and cooking companion.",
+  robots: {
+    index: false,
+    follow: false,
+  },
   manifest: "/manifest.json",
   icons: {
     icon: [

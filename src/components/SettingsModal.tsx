@@ -1,9 +1,17 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import type { Session } from "@supabase/supabase-js";
 import { getStoredSettings, saveSettings, exportRecipesAsJson, importRecipesFromJson } from "@/lib/storage";
 import { Recipe } from "@/types/recipe";
-import { isSupabaseConfigured, fetchSupabaseRecipes } from "@/lib/supabase";
+import {
+  isSupabaseConfigured,
+  fetchSupabaseRecipes,
+  getSupabaseSession,
+  signInWithSupabase,
+  signOutSupabase,
+  onSupabaseAuthChange,
+} from "@/lib/supabase";
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -18,13 +26,18 @@ export function SettingsModal({
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [copiedSql, setCopiedSql] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
 
   const supabaseActive = isSupabaseConfigured();
 
-  const supabaseSql = `-- Run this in your Supabase SQL Editor for your Archival project:
--- It creates a isolated table named 'mise_recipes' that will never interfere with other tables.
+  const supabaseSql = `-- Run this in your Supabase SQL Editor:
+-- Locks mise_recipes and mise-images writes to your specific user UUID.
 
-CREATE TABLE IF NOT EXISTS mise_recipes (
+CREATE TABLE IF NOT EXISTS public.mise_recipes (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
   summary TEXT,
@@ -43,20 +56,80 @@ CREATE TABLE IF NOT EXISTS mise_recipes (
   updated_at TIMESTAMPTZ DEFAULT now()
 );
 
--- Enable public read/write access for your personal app
-ALTER TABLE mise_recipes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.mise_recipes ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Allow anon all on mise_recipes"
-ON mise_recipes
-FOR ALL
-TO anon
-USING (true)
-WITH CHECK (true);`;
+DROP POLICY IF EXISTS "Allow anon all on mise_recipes" ON public.mise_recipes;
+DROP POLICY IF EXISTS "Public read access on mise_recipes" ON public.mise_recipes;
+DROP POLICY IF EXISTS "Owner insert on mise_recipes" ON public.mise_recipes;
+DROP POLICY IF EXISTS "Owner update on mise_recipes" ON public.mise_recipes;
+DROP POLICY IF EXISTS "Owner delete on mise_recipes" ON public.mise_recipes;
+
+CREATE POLICY "Public read access on mise_recipes"
+ON public.mise_recipes FOR SELECT TO anon, authenticated USING (true);
+
+CREATE POLICY "Owner insert on mise_recipes"
+ON public.mise_recipes FOR INSERT TO authenticated
+WITH CHECK (auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid);
+
+CREATE POLICY "Owner update on mise_recipes"
+ON public.mise_recipes FOR UPDATE TO authenticated
+USING (auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid)
+WITH CHECK (auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid);
+
+CREATE POLICY "Owner delete on mise_recipes"
+ON public.mise_recipes FOR DELETE TO authenticated
+USING (auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid);
+
+DROP POLICY IF EXISTS "Public read access on mise-images" ON storage.objects;
+DROP POLICY IF EXISTS "Owner insert on mise-images" ON storage.objects;
+DROP POLICY IF EXISTS "Owner update on mise-images" ON storage.objects;
+DROP POLICY IF EXISTS "Owner delete on mise-images" ON storage.objects;
+
+CREATE POLICY "Public read access on mise-images"
+ON storage.objects FOR SELECT TO public
+USING (bucket_id = 'mise-images');
+
+CREATE POLICY "Owner insert on mise-images"
+ON storage.objects FOR INSERT TO authenticated
+WITH CHECK (bucket_id = 'mise-images' AND auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid);
+
+CREATE POLICY "Owner update on mise-images"
+ON storage.objects FOR UPDATE TO authenticated
+USING (bucket_id = 'mise-images' AND auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid)
+WITH CHECK (bucket_id = 'mise-images' AND auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid);
+
+CREATE POLICY "Owner delete on mise-images"
+ON storage.objects FOR DELETE TO authenticated
+USING (bucket_id = 'mise-images' AND auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid);`;
 
   useEffect(() => {
     const s = getStoredSettings();
     if (s.geminiApiKey) setApiKey(s.geminiApiKey);
-  }, []);
+    if (supabaseActive) {
+      getSupabaseSession().then(setSession);
+      return onSupabaseAuthChange(setSession);
+    }
+  }, [supabaseActive]);
+
+  async function handleSignIn(e: React.FormEvent) {
+    e.preventDefault();
+    if (!authEmail.trim() || !authPassword) return;
+    setAuthLoading(true);
+    setAuthError(null);
+    const { session: newSession, error } = await signInWithSupabase(authEmail, authPassword);
+    setAuthLoading(false);
+    if (error) {
+      setAuthError(error);
+    } else {
+      setSession(newSession);
+      setAuthPassword("");
+    }
+  }
+
+  async function handleSignOut() {
+    await signOutSupabase();
+    setSession(null);
+  }
 
   function handleSaveKey() {
     saveSettings({ geminiApiKey: apiKey.trim() });
@@ -157,6 +230,59 @@ WITH CHECK (true);`;
           <p className="text-xs text-[#5C5851] leading-relaxed font-light">
             Mise stores recipes in an isolated table named <code className="bg-[#EFECE5] px-1 py-0.5 rounded text-[11px] text-[#141312]">mise_recipes</code>, safely alongside your existing tables without touching any other data.
           </p>
+
+          {supabaseActive && (
+            <div className="bg-[#F1EFEA] border border-[#DFDAD0] p-3.5 space-y-2.5">
+              {session?.user ? (
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="text-[#5C5851] truncate">
+                    Signed in as <span className="text-[#141312] font-medium">{session.user.email}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="text-xs text-[#8E877C] hover:text-[#141312] underline underline-offset-2 shrink-0"
+                  >
+                    sign out
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSignIn} className="space-y-2">
+                  <p className="text-[11px] text-[#5C5851] font-light">
+                    Sign in with your Supabase account to enable cloud writes &amp; image uploads.
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="email"
+                      value={authEmail}
+                      onChange={(e) => setAuthEmail(e.target.value)}
+                      placeholder="Email"
+                      required
+                      className="flex-1 bg-white border border-[#DFDAD0] px-2.5 py-1.5 text-xs text-[#141312] focus:border-[#141312] focus:outline-none"
+                    />
+                    <input
+                      type="password"
+                      value={authPassword}
+                      onChange={(e) => setAuthPassword(e.target.value)}
+                      placeholder="Password"
+                      required
+                      className="flex-1 bg-white border border-[#DFDAD0] px-2.5 py-1.5 text-xs text-[#141312] focus:border-[#141312] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={authLoading}
+                      className="px-3.5 py-1.5 text-xs bg-[#141312] text-[#FAF8F4] hover:bg-[#2C2A29] disabled:opacity-50 shrink-0"
+                    >
+                      {authLoading ? "..." : "sign in"}
+                    </button>
+                  </div>
+                  {authError && (
+                    <p className="text-[11px] text-red-800">{authError}</p>
+                  )}
+                </form>
+              )}
+            </div>
+          )}
 
           <div className="pt-1">
             <button
