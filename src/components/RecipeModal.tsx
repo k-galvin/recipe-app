@@ -85,17 +85,17 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
         {/* Header Bar */}
         <div className="rec-modal-header">
           <div className="rec-modal-header-left">
-            <span className="rec-overline rec-accent">{catalogCode}</span>
-            <span className="rec-overline">{recipe.source || 'ARCHIVAL KITCHEN'}</span>
+            <span className="rec-overline rec-accent rec-catalog-code">{catalogCode}</span>
+            <span className="rec-overline rec-source-label">{recipe.source || 'ARCHIVAL KITCHEN'}</span>
             {recipe.sourceUrl && (
               <a
                 href={recipe.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rec-btn-ghost"
+                className="rec-btn-ghost rec-source-link"
                 style={{ textDecoration: 'none' }}
               >
-                Source <ExternalLink size={11} />
+                <span className="rec-btn-label">Source</span> <ExternalLink size={11} />
               </a>
             )}
           </div>
@@ -105,15 +105,17 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
               type="button"
               className="rec-btn-ghost"
               onClick={() => onEditRecipe(recipe)}
+              aria-label="Edit recipe"
             >
-              <Pencil size={12} /> Edit
+              <Pencil size={13} /> <span className="rec-btn-label">Edit</span>
             </button>
             <button
               type="button"
               className="rec-btn-ghost danger"
               onClick={() => setShowConfirmDelete(true)}
+              aria-label="Delete recipe"
             >
-              <Trash2 size={12} /> Delete
+              <Trash2 size={13} /> <span className="rec-btn-label">Delete</span>
             </button>
             <button
               type="button"
