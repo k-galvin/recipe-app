@@ -1,42 +1,47 @@
-"use client";
-
-import React, { useState, useEffect, useRef, useMemo } from "react";
-import { Recipe, Ingredient } from "@/types/recipe";
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { ArrowLeft, Check, Clock, Pause, Play, X } from 'lucide-react';
+import type { Recipe, Ingredient } from '../types/recipe';
 
 interface CookModeProps {
   recipe: Recipe;
+  initialScale?: number;
   onClose: () => void;
 }
 
-export function CookMode({ recipe, onClose }: CookModeProps) {
-  const [scale, setScale] = useState<number>(1);
+export const CookMode: React.FC<CookModeProps> = ({
+  recipe,
+  initialScale = 1,
+  onClose,
+}) => {
+  const [scale, setScale] = useState<number>(initialScale);
   const [checkedIngredients, setCheckedIngredients] = useState<Record<string, boolean>>({});
   const [completedSteps, setCompletedSteps] = useState<Record<string, boolean>>({});
   const [activeStepIndex, setActiveStepIndex] = useState<number>(0);
-  const [mobileTab, setMobileTab] = useState<"method" | "ingredients">("method");
+  const [mobileTab, setMobileTab] = useState<'method' | 'ingredients'>('method');
 
   // Timer state
   const [timerRemaining, setTimerRemaining] = useState<number | null>(null);
-  const [timerTotal, setTimerTotal] = useState<number | null>(null);
   const [timerRunning, setTimerRunning] = useState<boolean>(false);
-  const [timerLabel, setTimerLabel] = useState<string>("");
+  const [timerLabel, setTimerLabel] = useState<string>('');
 
   // Screen Wake Lock
   const [wakeLockActive, setWakeLockActive] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const wakeLockRef = useRef<any>(null);
 
   useEffect(() => {
     async function requestWakeLock() {
       try {
-        if ("wakeLock" in navigator) {
-          wakeLockRef.current = await (navigator as any).wakeLock.request("screen");
+        if ('wakeLock' in navigator) {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          wakeLockRef.current = await (navigator as any).wakeLock.request('screen');
           setWakeLockActive(true);
-          wakeLockRef.current.addEventListener("release", () => {
+          wakeLockRef.current.addEventListener('release', () => {
             setWakeLockActive(false);
           });
         }
       } catch (err) {
-        console.warn("Screen Wake Lock not supported or denied:", err);
+        console.warn('Screen Wake Lock not supported or denied:', err);
       }
     }
 
@@ -51,12 +56,12 @@ export function CookMode({ recipe, onClose }: CookModeProps) {
 
   // Timer interval countdown
   useEffect(() => {
-    let interval: any = null;
+    let interval: ReturnType<typeof setInterval> | null = null;
     if (timerRunning && timerRemaining !== null && timerRemaining > 0) {
       interval = setInterval(() => {
         setTimerRemaining((prev) => {
           if (prev === null || prev <= 1) {
-            clearInterval(interval);
+            if (interval) clearInterval(interval);
             playTimerChime();
             setTimerRunning(false);
             return 0;
@@ -70,15 +75,16 @@ export function CookMode({ recipe, onClose }: CookModeProps) {
     };
   }, [timerRunning, timerRemaining]);
 
-  // Understated acoustic chime via Web Audio API
   function playTimerChime() {
     try {
-      const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      const audioCtx = new AudioCtx();
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
-      osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.25); // E5
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+      osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.25);
       gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.2);
       osc.connect(gain);
@@ -86,13 +92,12 @@ export function CookMode({ recipe, onClose }: CookModeProps) {
       osc.start();
       osc.stop(audioCtx.currentTime + 1.3);
     } catch (e) {
-      console.warn("Could not play audio chime", e);
+      console.warn('Could not play audio chime', e);
     }
   }
 
   function startTimer(minutes: number, label: string) {
     const totalSecs = Math.round(minutes * 60);
-    setTimerTotal(totalSecs);
     setTimerRemaining(totalSecs);
     setTimerRunning(true);
     setTimerLabel(label);
@@ -101,7 +106,7 @@ export function CookMode({ recipe, onClose }: CookModeProps) {
   function formatTime(seconds: number): string {
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
-    return `${m}:${s < 10 ? "0" : ""}${s}`;
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
   }
 
   function toggleIngredient(id: string) {
@@ -113,18 +118,18 @@ export function CookMode({ recipe, onClose }: CookModeProps) {
   }
 
   function formatAmount(amount?: number | null): string {
-    if (amount === undefined || amount === null) return "";
+    if (amount === undefined || amount === null) return '';
     const scaled = amount * scale;
-    if (scaled === 0.25) return "1/4";
-    if (scaled === 0.5) return "1/2";
-    if (scaled === 0.75) return "3/4";
-    if (scaled === 0.33) return "1/3";
-    if (scaled === 0.67) return "2/3";
+    if (Math.abs(scaled - 0.25) < 0.01) return '1/4';
+    if (Math.abs(scaled - 0.5) < 0.01) return '1/2';
+    if (Math.abs(scaled - 0.75) < 0.01) return '3/4';
+    if (Math.abs(scaled - 0.33) < 0.02) return '1/3';
+    if (Math.abs(scaled - 0.67) < 0.02) return '2/3';
     if (Number.isInteger(scaled)) return String(scaled);
-    return scaled.toFixed(1).replace(/\.0$/, "");
+    return scaled.toFixed(1).replace(/\.0$/, '');
   }
 
-  const currentServings = Math.round(recipe.servings * scale);
+  const currentServings = Math.max(1, Math.round(recipe.servings * scale));
 
   const groupedIngredients = useMemo(() => {
     const groups: { section: string | null; items: Ingredient[] }[] = [];
@@ -143,257 +148,215 @@ export function CookMode({ recipe, onClose }: CookModeProps) {
   }, [recipe.ingredients]);
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#F1EFEA] flex flex-col overflow-hidden text-[#141312]">
-      {/* Top Header */}
-      <header className="bg-[#F1EFEA] border-b border-[#DFDAD0] px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={onClose}
-            className="text-xs text-[#5C5851] hover:text-[#141312] transition-colors flex items-center gap-1.5"
-          >
-            <span>← return</span>
+    <div className="rec-cookmode" role="dialog" aria-modal="true" aria-label="Cook Mode">
+      {/* Header */}
+      <header className="rec-cook-header">
+        <div className="rec-cook-header-left">
+          <button type="button" className="rec-btn-ghost" onClick={onClose}>
+            <ArrowLeft size={14} /> Exit Cook Mode
           </button>
-          <div className="h-4 w-px bg-[#E5E0D5]"></div>
-          <div>
-            <h2 className="font-editorial text-lg sm:text-xl font-normal text-[#141312] truncate max-w-xs sm:max-w-md">
-              {recipe.title}
-            </h2>
-          </div>
+          <div className="rec-cook-divider" />
+          <h2 className="rec-cook-title">{recipe.title}</h2>
         </div>
 
-        {/* Portion Scaler */}
-        <div className="flex items-center gap-3 text-xs">
-          <div className="flex items-center border border-[#D8D2C6]">
+        <div className="rec-cook-controls">
+          {wakeLockActive && <span className="rec-wake-pill">Screen Awake</span>}
+          <div className="rec-scaler" aria-label="Portion scaler">
             {[0.5, 1, 2, 3].map((s) => (
               <button
                 key={s}
+                type="button"
+                className={scale === s ? 'active' : ''}
                 onClick={() => setScale(s)}
-                className={`px-2.5 py-1 text-xs transition-colors ${
-                  scale === s
-                    ? "bg-[#141312] text-[#FBF9F5]"
-                    : "text-[#5C5851] hover:text-[#141312]"
-                }`}
               >
                 {s}x
               </button>
             ))}
           </div>
-          <span className="text-[11px] text-[#8E877C] hidden sm:inline">
-            ({currentServings} {currentServings === 1 ? "portion" : "portions"})
+          <span className="rec-overline" style={{ display: 'inline' }}>
+            {currentServings} {currentServings === 1 ? 'portion' : 'portions'}
           </span>
         </div>
       </header>
 
-      {/* Floating Active Timer Banner */}
+      {/* Active Timer Banner */}
       {timerRemaining !== null && (
-        <div className="bg-[#141312] text-[#F6F3EC] px-4 sm:px-8 py-2.5 flex items-center justify-between transition-all">
-          <div className="flex items-center gap-3 text-xs">
-            <span className="text-[#8E877C] uppercase tracking-wider text-[10px]">{timerLabel || "Timer"}:</span>
-            <span className="font-mono text-sm tracking-wider">
-              {formatTime(timerRemaining)}
+        <div className="rec-timer-banner">
+          <div className="rec-timer-left">
+            <Clock size={15} />
+            <span className="rec-timer-label">{timerLabel || 'Timer'}</span>
+            <span className="rec-timer-clock">
+              {timerRemaining === 0 ? 'DONE' : formatTime(timerRemaining)}
             </span>
           </div>
 
-          <div className="flex items-center gap-3 text-xs">
+          <div className="rec-timer-actions">
+            {timerRemaining > 0 && (
+              <button type="button" onClick={() => setTimerRunning(!timerRunning)}>
+                {timerRunning ? (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                    <Pause size={11} /> Pause
+                  </span>
+                ) : (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                    <Play size={11} /> Resume
+                  </span>
+                )}
+              </button>
+            )}
             <button
-              onClick={() => setTimerRunning(!timerRunning)}
-              className="text-[#D8D2C6] hover:text-white underline underline-offset-2"
-            >
-              {timerRunning ? "pause" : "resume"}
-            </button>
-            <button
+              type="button"
               onClick={() => {
                 setTimerRemaining(null);
                 setTimerRunning(false);
               }}
-              className="text-[#8E877C] hover:text-white"
+              aria-label="Dismiss timer"
             >
-              ✕
+              <X size={12} />
             </button>
           </div>
         </div>
       )}
 
       {/* Mobile Tab Switcher */}
-      <div className="sm:hidden flex border-b border-[#DFDAD0] bg-[#F1EFEA] text-xs">
+      <div className="rec-cook-mobile-tabs">
         <button
-          onClick={() => setMobileTab("method")}
-          className={`flex-1 py-2.5 text-center border-b ${
-            mobileTab === "method"
-              ? "border-[#141312] font-medium text-[#141312]"
-              : "border-transparent text-[#8E877C]"
-          }`}
+          type="button"
+          className={mobileTab === 'method' ? 'active' : ''}
+          onClick={() => setMobileTab('method')}
         >
           Method ({recipe.instructions.length})
         </button>
         <button
-          onClick={() => setMobileTab("ingredients")}
-          className={`flex-1 py-2.5 text-center border-b ${
-            mobileTab === "ingredients"
-              ? "border-[#141312] font-medium text-[#141312]"
-              : "border-transparent text-[#8E877C]"
-          }`}
+          type="button"
+          className={mobileTab === 'ingredients' ? 'active' : ''}
+          onClick={() => setMobileTab('ingredients')}
         >
           Ingredients ({recipe.ingredients.length})
         </button>
       </div>
 
-      {/* Main Dual-Column Content */}
-      <div className="flex-1 overflow-hidden flex flex-col sm:flex-row">
-        {/* Left Column: Ingredients */}
-        <div
-          className={`w-full sm:w-80 md:w-96 border-r border-[#DFDAD0] bg-[#FAF8F4] overflow-y-auto p-6 sm:p-8 ${
-            mobileTab === "ingredients" ? "block flex-1" : "hidden sm:block"
-          }`}
-        >
-          <div className="flex items-baseline justify-between mb-4 pb-2 border-b border-[#DFDAD0]">
-            <h3 className="font-editorial text-lg font-normal text-[#141312]">
-              Ingredients
-            </h3>
-            <span className="text-[11px] text-[#8E877C]">
+      {/* Main Content */}
+      <div className="rec-cook-body">
+        {/* Ingredients Sidebar */}
+        <aside className={`rec-cook-sidebar ${mobileTab === 'ingredients' ? 'mobile-visible' : ''}`}>
+          <div className="rec-col-heading">
+            <h3>Ingredients</h3>
+            <span>
               {Object.values(checkedIngredients).filter(Boolean).length} / {recipe.ingredients.length}
             </span>
           </div>
 
-          <div className="space-y-4">
-            {groupedIngredients.map((group, gIdx) => (
-              <div key={gIdx}>
-                {group.section && (
-                  <h4 className="text-[10px] font-medium tracking-[0.15em] uppercase text-[#8E877C] mb-2 pt-1 border-b border-[#E5E0D5] pb-1">
-                    {group.section}
-                  </h4>
-                )}
-                <ul className="space-y-2.5">
-                  {group.items.map((ing) => {
-                    const checked = !!checkedIngredients[ing.id];
-                    return (
-                      <li
-                        key={ing.id}
-                        onClick={() => toggleIngredient(ing.id)}
-                        className={`cursor-pointer group flex items-start gap-3 py-1 transition-opacity ${
-                          checked ? "opacity-35" : "hover:opacity-80"
-                        }`}
-                      >
-                        <span
-                          className={`mt-1 w-3 h-3 border border-[#8E877C] flex items-center justify-center shrink-0 ${
-                            checked ? "bg-[#141312] border-[#141312]" : ""
-                          }`}
-                        >
-                          {checked && (
-                            <span className="text-[9px] text-[#F6F3EC] leading-none">✓</span>
-                          )}
-                        </span>
-
-                        <div className="text-xs leading-relaxed text-[#141312] flex-1">
-                          {ing.amount ? (
-                            <span className="font-medium mr-1.5">
-                              {formatAmount(ing.amount)} {ing.unit || ""}
+          {groupedIngredients.map((group, gIdx) => (
+            <div key={gIdx}>
+              {group.section && <div className="rec-section-label">{group.section}</div>}
+              <ul className="rec-ing-list">
+                {group.items.map((ing) => {
+                  const checked = !!checkedIngredients[ing.id];
+                  return (
+                    <li
+                      key={ing.id}
+                      className={`rec-ing-item ${checked ? 'checked' : ''}`}
+                      onClick={() => toggleIngredient(ing.id)}
+                    >
+                      <span className={`rec-checkbox ${checked ? 'checked' : ''}`}>
+                        {checked && <Check size={10} strokeWidth={3} />}
+                      </span>
+                      <span>
+                        {ing.amount ? (
+                          <>
+                            <span className="rec-ing-amount">
+                              {formatAmount(ing.amount)} {ing.unit || ''}
                             </span>
-                          ) : null}
-                          <span className={checked ? "line-through text-[#8E877C]" : ""}>
                             {ing.name}
-                          </span>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
+                          </>
+                        ) : (
+                          ing.originalText || ing.name
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
 
           {recipe.notes && (
-            <div className="mt-8 pt-4 border-t border-[#DFDAD0]">
-              <span className="text-[10px] tracking-widest uppercase text-[#8E877C]">
-                Note
-              </span>
-              <p className="mt-1 text-xs text-[#5C5851] leading-relaxed italic font-editorial">
-                {recipe.notes}
-              </p>
+            <div className="rec-notes-box">
+              <span className="rec-overline rec-accent">Kitchen Note</span>
+              <p>{recipe.notes}</p>
             </div>
           )}
-        </div>
+        </aside>
 
-        {/* Right Column: Steps */}
-        <div
-          className={`flex-1 overflow-y-auto p-6 sm:p-12 ${
-            mobileTab === "method" ? "block flex-1" : "hidden sm:block"
-          }`}
-        >
-          <div className="max-w-2xl mx-auto space-y-8 pb-20">
-            <div className="flex items-baseline justify-between pb-2 border-b border-[#DFDAD0]">
-              <h3 className="font-editorial text-lg font-normal text-[#141312]">
-                Method
-              </h3>
-              <span className="text-[11px] text-[#8E877C]">
-                {Object.values(completedSteps).filter(Boolean).length} / {recipe.instructions.length} completed
+        {/* Steps Pane */}
+        <section className={`rec-cook-steps-pane ${mobileTab === 'method' ? 'mobile-visible' : ''}`}>
+          <div className="rec-cook-steps-inner">
+            <div className="rec-col-heading">
+              <h3>Method</h3>
+              <span>
+                {Object.values(completedSteps).filter(Boolean).length} / {recipe.instructions.length} done
               </span>
             </div>
 
-            <ol className="space-y-8">
-              {recipe.instructions.map((step, idx) => {
-                const done = !!completedSteps[step.id];
-                const isActive = activeStepIndex === idx;
-                const isNewSection =
-                  step.section &&
-                  (idx === 0 || recipe.instructions[idx - 1]?.section !== step.section);
+            {recipe.instructions.map((step, idx) => {
+              const done = !!completedSteps[step.id];
+              const isActive = activeStepIndex === idx;
+              const isNewSection =
+                step.section &&
+                (idx === 0 || recipe.instructions[idx - 1]?.section !== step.section);
 
-                return (
-                  <React.Fragment key={step.id}>
-                    {isNewSection && (
-                      <div className="pt-4 pb-2 border-b border-[#E5E0D5]">
-                        <span className="text-[10px] tracking-[0.2em] uppercase text-[#8E877C] font-medium">
-                          {step.section}
-                        </span>
-                      </div>
-                    )}
-                    <li
-                      onClick={() => setActiveStepIndex(idx)}
-                      className={`pb-6 border-b border-[#DFDAD0] transition-opacity ${
-                        done ? "opacity-35" : "opacity-100"
-                      }`}
-                    >
-                    <div className="flex items-start justify-between gap-4 mb-2">
-                      <span className="font-editorial text-base text-[#8E877C]">
-                        {step.stepNumber}.
+              return (
+                <React.Fragment key={step.id}>
+                  {isNewSection && (
+                    <div className="rec-section-label" style={{ marginTop: idx === 0 ? 0 : '1.5rem' }}>
+                      {step.section}
+                    </div>
+                  )}
+                  <div
+                    className={`rec-cook-step-card ${isActive ? 'active' : ''} ${done ? 'done' : ''}`}
+                    onClick={() => setActiveStepIndex(idx)}
+                  >
+                    <div className="rec-cook-step-head">
+                      <span className="rec-cook-step-num">
+                        Step {String(step.stepNumber).padStart(2, '0')}
                       </span>
-
                       <button
+                        type="button"
+                        className="rec-btn-ghost"
                         onClick={(e) => {
                           e.stopPropagation();
                           toggleStep(step.id);
                         }}
-                        className="text-[11px] text-[#5C5851] hover:text-[#141312] underline underline-offset-2"
                       >
-                        {done ? "undo" : "mark done"}
+                        {done ? 'Undo' : 'Mark Done'}
                       </button>
                     </div>
 
-                    <p className={`font-editorial text-lg sm:text-xl leading-relaxed text-[#141312] ${done ? "line-through" : ""}`}>
-                      {step.instruction}
-                    </p>
+                    <p className="rec-cook-step-text">{step.instruction}</p>
 
                     {step.timerMinutes && (
-                      <div className="mt-3">
+                      <div className="rec-cook-step-timer">
                         <button
+                          type="button"
+                          className="rec-btn-outline-accent"
                           onClick={(e) => {
                             e.stopPropagation();
                             startTimer(step.timerMinutes!, `Step ${step.stepNumber}`);
                           }}
-                          className="px-3 py-1 border border-[#141312] text-xs text-[#141312] hover:bg-[#141312] hover:text-[#F6F3EC] transition-colors inline-flex items-center gap-1.5"
                         >
-                          <span>start {step.timerMinutes} min timer</span>
+                          <Clock size={12} />
+                          Start {step.timerMinutes} min timer
                         </button>
                       </div>
                     )}
-                  </li>
-                  </React.Fragment>
-                );
-              })}
-            </ol>
+                  </div>
+                </React.Fragment>
+              );
+            })}
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );
-}
+};

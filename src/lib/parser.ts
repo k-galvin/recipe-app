@@ -1,4 +1,4 @@
-import { Recipe, Ingredient, InstructionStep } from "@/types/recipe";
+import type { Recipe, Ingredient, InstructionStep } from '../types/recipe';
 
 // Regex helper to detect minute durations in recipe text (e.g. "cook for 15 minutes", "20-25 min", "1 hour")
 export function extractTimerMinutes(text: string): number | null {
@@ -10,7 +10,7 @@ export function extractTimerMinutes(text: string): number | null {
     return Math.round(hours * 60 + mins);
   }
 
-  // Range match e.g. "15 to 20 minutes" or "15-20 mins" -> take the conservative first or average
+  // Range match e.g. "15 to 20 minutes" or "15-20 mins"
   const rangeMatch = text.match(/(\d+)\s*(?:-|to)\s*(\d+)\s*(?:minute|min|mins)/i);
   if (rangeMatch) {
     return parseInt(rangeMatch[1], 10);
@@ -27,13 +27,13 @@ export function extractTimerMinutes(text: string): number | null {
 // Simple heuristic parser for raw text (works 100% offline with zero APIs)
 export function parseRecipeFromTextFallback(rawText: string): Partial<Recipe> {
   const lines = rawText
-    .split("\n")
+    .split('\n')
     .map((l) => l.trim())
     .filter((l) => l.length > 0);
 
   if (lines.length === 0) {
     return {
-      title: "Untitled Recipe",
+      title: 'Untitled Recipe',
       ingredients: [],
       instructions: [],
       servings: 2,
@@ -42,9 +42,9 @@ export function parseRecipeFromTextFallback(rawText: string): Partial<Recipe> {
   }
 
   // Extract title
-  let title = lines[0].replace(/^[#*-\s]+/, "").trim();
-  if (title.toLowerCase().startsWith("recipe:") || title.toLowerCase().startsWith("title:")) {
-    title = title.replace(/^(?:recipe|title):\s*/i, "");
+  let title = lines[0].replace(/^[#*-\s]+/, '').trim();
+  if (title.toLowerCase().startsWith('recipe:') || title.toLowerCase().startsWith('title:')) {
+    title = title.replace(/^(?:recipe|title):\s*/i, '');
   }
 
   let inIngredients = false;
@@ -61,11 +61,10 @@ export function parseRecipeFromTextFallback(rawText: string): Partial<Recipe> {
     const line = lines[i];
     const lower = line.toLowerCase();
 
-    // Check for section headers
     if (
-      lower.includes("ingredient") ||
-      lower.startsWith("you will need") ||
-      lower.startsWith("what you need")
+      lower.includes('ingredient') ||
+      lower.startsWith('you will need') ||
+      lower.startsWith('what you need')
     ) {
       inIngredients = true;
       inInstructions = false;
@@ -73,57 +72,54 @@ export function parseRecipeFromTextFallback(rawText: string): Partial<Recipe> {
     }
 
     if (
-      lower.includes("instruction") ||
-      lower.includes("direction") ||
-      lower.includes("method") ||
-      lower.includes("preparation") ||
-      lower.startsWith("how to make")
+      lower.includes('instruction') ||
+      lower.includes('direction') ||
+      lower.includes('method') ||
+      lower.includes('preparation') ||
+      lower.startsWith('how to make')
     ) {
       inIngredients = false;
       inInstructions = true;
       continue;
     }
 
-    // Serving / yield detection
-    if (lower.includes("serving") || lower.includes("yield")) {
+    if (lower.includes('serving') || lower.includes('yield')) {
       const match = line.match(/(\d+)/);
       if (match) servings = parseInt(match[1], 10);
       continue;
     }
 
-    // Prep time detection
-    if (lower.includes("prep time")) {
+    if (lower.includes('prep time')) {
       const mins = extractTimerMinutes(line);
       if (mins) prepTimeMinutes = mins;
       continue;
     }
 
-    // Cook time detection
-    if (lower.includes("cook time") || lower.includes("total time")) {
+    if (lower.includes('cook time') || lower.includes('total time')) {
       const mins = extractTimerMinutes(line);
       if (mins) cookTimeMinutes = mins;
       continue;
     }
 
-    // Parse items inside sections
     if (inIngredients && !inInstructions) {
-      // Check if line is an ingredient sub-section header (e.g. "For the crust:", "[Filling]", "Glaze:")
       const isSubheader =
         /^\[.+\]$/.test(line) ||
         /^#{1,4}\s+/.test(line) ||
-        (line.endsWith(":") && !/^\d/.test(line)) ||
-        lower.startsWith("for the ") ||
-        /^(?:crust|dough|filling|glaze|frosting|sauce|dressing|topping|marinade|batter|fonduta|pasta|syrup|garnish):?$/i.test(line);
+        (line.endsWith(':') && !/^\d/.test(line)) ||
+        lower.startsWith('for the ') ||
+        /^(?:crust|dough|filling|glaze|frosting|sauce|dressing|topping|marinade|batter|fonduta|pasta|syrup|garnish):?$/i.test(
+          line
+        );
 
       if (isSubheader) {
         currentIngredientSection = line
-          .replace(/^[#*-\s]+/, "")
-          .replace(/[:\[\]]/g, "")
+          .replace(/^[#*-\s]+/, '')
+          .replace(/[:[\]]/g, '')
           .trim();
         continue;
       }
 
-      const cleaned = line.replace(/^[•*\-\d.]+\s*/, "").trim();
+      const cleaned = line.replace(/^[•*\-\d.]+\s*/, '').trim();
       if (cleaned.length > 1) {
         ingredients.push({
           id: `ing-${ingredients.length + 1}-${Date.now()}`,
@@ -133,7 +129,7 @@ export function parseRecipeFromTextFallback(rawText: string): Partial<Recipe> {
         });
       }
     } else if (inInstructions) {
-      const cleaned = line.replace(/^[\d.)\-\s]+/, "").trim();
+      const cleaned = line.replace(/^[\d.)\-\s]+/, '').trim();
       if (cleaned.length > 2) {
         const stepNum = instructions.length + 1;
         instructions.push({
@@ -144,9 +140,11 @@ export function parseRecipeFromTextFallback(rawText: string): Partial<Recipe> {
         });
       }
     } else {
-      // If no explicit header yet, check if line looks like an ingredient or instruction
-      if (/^[•*\-]\s+/.test(line) || /^\d+\s*(?:g|ml|tbsp|tsp|cup|cups|oz|lb|clove|slice|piece)/i.test(line)) {
-        const cleaned = line.replace(/^[•*\-\s]+/, "").trim();
+      if (
+        /^[•*-]\s+/.test(line) ||
+        /^\d+\s*(?:g|ml|tbsp|tsp|cup|cups|oz|lb|clove|slice|piece)/i.test(line)
+      ) {
+        const cleaned = line.replace(/^[•*\-\s]+/, '').trim();
         ingredients.push({
           id: `ing-${ingredients.length + 1}-${Date.now()}`,
           name: cleaned,
@@ -154,7 +152,7 @@ export function parseRecipeFromTextFallback(rawText: string): Partial<Recipe> {
           section: currentIngredientSection,
         });
       } else if (/^\d+[.)]\s+/.test(line)) {
-        const cleaned = line.replace(/^\d+[.)]\s*/, "").trim();
+        const cleaned = line.replace(/^\d+[.)]\s*/, '').trim();
         const stepNum = instructions.length + 1;
         instructions.push({
           id: `step-${stepNum}-${Date.now()}`,
@@ -166,22 +164,45 @@ export function parseRecipeFromTextFallback(rawText: string): Partial<Recipe> {
     }
   }
 
-  // Tag inferences
   const allText = rawText.toLowerCase();
-  if (allText.includes("pasta") || allText.includes("spaghetti")) tags.push("Pasta");
-  if (allText.includes("breakfast") || allText.includes("morning") || allText.includes("granola") || allText.includes("egg")) tags.push("Morning");
-  if (allText.includes("salad") || allText.includes("greens")) tags.push("Salad");
-  if (allText.includes("bake") || allText.includes("cake") || allText.includes("cookie") || allText.includes("sourdough")) tags.push("Baking");
-  if ((cookTimeMinutes && cookTimeMinutes <= 25) || allText.includes("quick") || allText.includes("15 minute")) tags.push("Quick");
+  if (allText.includes('pasta') || allText.includes('spaghetti')) tags.push('Pasta');
+  if (
+    allText.includes('breakfast') ||
+    allText.includes('morning') ||
+    allText.includes('granola') ||
+    allText.includes('egg')
+  ) {
+    tags.push('Morning');
+  }
+  if (allText.includes('salad') || allText.includes('greens')) tags.push('Salad');
+  if (
+    allText.includes('bake') ||
+    allText.includes('cake') ||
+    allText.includes('cookie') ||
+    allText.includes('sourdough')
+  ) {
+    tags.push('Baking');
+  }
+  if (
+    (cookTimeMinutes && cookTimeMinutes <= 25) ||
+    allText.includes('quick') ||
+    allText.includes('15 minute')
+  ) {
+    tags.push('Quick');
+  }
 
   return {
     title,
     servings,
     prepTimeMinutes: prepTimeMinutes || 10,
     cookTimeMinutes: cookTimeMinutes || 15,
-    tags: tags.length ? tags : ["Kitchen"],
-    ingredients: ingredients.length ? ingredients : [{ id: "ing-1", name: "See instructions", originalText: "See instructions" }],
-    instructions: instructions.length ? instructions : [{ id: "step-1", stepNumber: 1, instruction: rawText }],
+    tags: tags.length ? tags : ['Savory'],
+    ingredients: ingredients.length
+      ? ingredients
+      : [{ id: 'ing-1', name: 'See instructions', originalText: 'See instructions' }],
+    instructions: instructions.length
+      ? instructions
+      : [{ id: 'step-1', stepNumber: 1, instruction: rawText }],
   };
 }
 
@@ -189,9 +210,9 @@ export function parseRecipeFromTextFallback(rawText: string): Partial<Recipe> {
 export async function parseWithGemini(
   content: string,
   apiKey: string,
-  isUrl: boolean = false
+  _isUrl: boolean = false
 ): Promise<Partial<Recipe>> {
-  const prompt = `You are a minimalist culinary editor for a Danish cafe recipe archive.
+  const prompt = `You are a minimalist culinary editor for an archival recipe collection.
 Extract or convert the following text or recipe content into clean, structured JSON.
 Strip all fluff, personal life stories, ads, and filler.
 
@@ -206,7 +227,7 @@ Return ONLY a valid JSON object matching this TypeScript structure, with no mark
   "prepTimeMinutes": number,
   "cookTimeMinutes": number,
   "servings": number,
-  "tags": ["Morning"|"Midday"|"Evening"|"Pasta"|"Salad"|"Baking"|"Quick"|"Vegetarian"|"Eggs"|"Sweet"],
+  "tags": ["Morning"|"Bread"|"Pastry"|"Sweets"|"Savory"|"Pasta"|"Salad"|"Quick"|"Vegetarian"],
   "ingredients": [
     {
       "name": "string (e.g. whole milk ricotta)",
@@ -229,12 +250,12 @@ Return ONLY a valid JSON object matching this TypeScript structure, with no mark
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
     {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
-          responseMimeType: "application/json",
+          responseMimeType: 'application/json',
           temperature: 0.2,
         },
       }),
@@ -249,21 +270,23 @@ Return ONLY a valid JSON object matching this TypeScript structure, with no mark
   const data = await response.json();
   const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!rawJson) {
-    throw new Error("No response returned from Gemini");
+    throw new Error('No response returned from Gemini');
   }
 
   const parsed = JSON.parse(rawJson);
 
-  // Ensure unique IDs
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const ingredients: Ingredient[] = (parsed.ingredients || []).map((ing: any, idx: number) => ({
     id: `ing-${idx + 1}-${Date.now()}`,
-    name: ing.name || "Ingredient",
-    amount: typeof ing.amount === "number" ? ing.amount : null,
+    name: ing.name || 'Ingredient',
+    amount: typeof ing.amount === 'number' ? ing.amount : null,
     unit: ing.unit || null,
-    originalText: ing.originalText || `${ing.amount || ""} ${ing.unit || ""} ${ing.name || ""}`.trim(),
+    originalText:
+      ing.originalText || `${ing.amount || ''} ${ing.unit || ''} ${ing.name || ''}`.trim(),
     section: ing.section || null,
   }));
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const instructions: InstructionStep[] = (parsed.instructions || []).map((st: any, idx: number) => ({
     id: `step-${idx + 1}-${Date.now()}`,
     stepNumber: st.stepNumber || idx + 1,
@@ -272,15 +295,50 @@ Return ONLY a valid JSON object matching this TypeScript structure, with no mark
   }));
 
   return {
-    title: parsed.title || "Untitled Dish",
+    title: parsed.title || 'Untitled Dish',
     summary: parsed.summary,
     source: parsed.source,
     prepTimeMinutes: parsed.prepTimeMinutes || 10,
     cookTimeMinutes: parsed.cookTimeMinutes || 15,
     servings: parsed.servings || 2,
-    tags: Array.isArray(parsed.tags) ? parsed.tags : ["Kitchen"],
+    tags: Array.isArray(parsed.tags) ? parsed.tags : ['Savory'],
     ingredients,
     instructions,
     notes: parsed.notes || undefined,
   };
+}
+
+// Local suggestion generator (works offline without API)
+export function generateLocalSuggestion(prompt: string, recipes: Recipe[]): string {
+  const lowerPrompt = prompt.toLowerCase();
+  const words = lowerPrompt
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 3);
+
+  const scored = recipes
+    .map((r) => {
+      const haystack = `${r.title} ${r.summary || ''} ${r.tags.join(' ')} ${r.ingredients
+        .map((i) => `${i.name} ${i.originalText}`)
+        .join(' ')}`.toLowerCase();
+      let score = 0;
+      for (const w of words) {
+        if (haystack.includes(w)) score += 1;
+      }
+      return { recipe: r, score };
+    })
+    .filter((item) => item.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  if (scored.length > 0) {
+    const top = scored.slice(0, 3);
+    const lines = top.map(({ recipe }) => {
+      const total = (recipe.prepTimeMinutes || 0) + (recipe.cookTimeMinutes || 0);
+      const timeStr = total > 0 ? ` (~${total}m)` : '';
+      return `• ${recipe.title}${timeStr} — ${recipe.summary || recipe.tags.join(', ') || 'From your archive'}`;
+    });
+    return `Matched from your recipe archive:\n\n${lines.join('\n')}\n\nTip: Add a free Google AI Studio key in Settings for bespoke culinary pairings and variations.`;
+  }
+
+  return `A simple archival classic: toast thick sourdough in olive oil or cultured butter, top with whipped ricotta or labneh, shaved seasonal produce, a drizzle of honey, and flaky salt.\n\nAdd a free Google AI Studio key in Settings for personalized culinary notes drawn from your collection.`;
 }

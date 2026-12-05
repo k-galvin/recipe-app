@@ -1,9 +1,13 @@
-"use client";
-
-import React, { useState, useEffect } from "react";
-import type { Session } from "@supabase/supabase-js";
-import { getStoredSettings, saveSettings, exportRecipesAsJson, importRecipesFromJson } from "@/lib/storage";
-import { Recipe } from "@/types/recipe";
+import React, { useState, useEffect } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { Check, Copy, Download, RefreshCw, Upload, X } from 'lucide-react';
+import {
+  getStoredSettings,
+  saveSettings,
+  exportRecipesAsJson,
+  importRecipesFromJson,
+} from '../lib/storage';
+import type { Recipe } from '../types/recipe';
 import {
   isSupabaseConfigured,
   fetchSupabaseRecipes,
@@ -11,32 +15,14 @@ import {
   signInWithSupabase,
   signOutSupabase,
   onSupabaseAuthChange,
-} from "@/lib/supabase";
+} from '../lib/supabase';
 
 interface SettingsModalProps {
   onClose: () => void;
   onRecipesUpdated: (newRecipes: Recipe[]) => void;
 }
 
-export function SettingsModal({
-  onClose,
-  onRecipesUpdated,
-}: SettingsModalProps) {
-  const [apiKey, setApiKey] = useState("");
-  const [savedSuccess, setSavedSuccess] = useState(false);
-  const [importError, setImportError] = useState<string | null>(null);
-  const [copiedSql, setCopiedSql] = useState(false);
-  const [session, setSession] = useState<Session | null>(null);
-  const [authEmail, setAuthEmail] = useState("");
-  const [authPassword, setAuthPassword] = useState("");
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [authLoading, setAuthLoading] = useState(false);
-
-  const supabaseActive = isSupabaseConfigured();
-
-  const supabaseSql = `-- Run this in your Supabase SQL Editor:
--- Locks mise_recipes and mise-images writes to your specific user UUID.
-
+const SUPABASE_SQL = `-- Run in Supabase SQL Editor (Archival project):
 CREATE TABLE IF NOT EXISTS public.mise_recipes (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
@@ -54,53 +40,24 @@ CREATE TABLE IF NOT EXISTS public.mise_recipes (
   favorite BOOLEAN DEFAULT false,
   created_at TIMESTAMPTZ DEFAULT now(),
   updated_at TIMESTAMPTZ DEFAULT now()
-);
+);`;
 
-ALTER TABLE public.mise_recipes ENABLE ROW LEVEL SECURITY;
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  onClose,
+  onRecipesUpdated,
+}) => {
+  const [apiKey, setApiKey] = useState('');
+  const [savedKey, setSavedKey] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [copiedSql, setCopiedSql] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
 
-DROP POLICY IF EXISTS "Allow anon all on mise_recipes" ON public.mise_recipes;
-DROP POLICY IF EXISTS "Public read access on mise_recipes" ON public.mise_recipes;
-DROP POLICY IF EXISTS "Owner insert on mise_recipes" ON public.mise_recipes;
-DROP POLICY IF EXISTS "Owner update on mise_recipes" ON public.mise_recipes;
-DROP POLICY IF EXISTS "Owner delete on mise_recipes" ON public.mise_recipes;
-
-CREATE POLICY "Public read access on mise_recipes"
-ON public.mise_recipes FOR SELECT TO anon, authenticated USING (true);
-
-CREATE POLICY "Owner insert on mise_recipes"
-ON public.mise_recipes FOR INSERT TO authenticated
-WITH CHECK (auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid);
-
-CREATE POLICY "Owner update on mise_recipes"
-ON public.mise_recipes FOR UPDATE TO authenticated
-USING (auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid)
-WITH CHECK (auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid);
-
-CREATE POLICY "Owner delete on mise_recipes"
-ON public.mise_recipes FOR DELETE TO authenticated
-USING (auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid);
-
-DROP POLICY IF EXISTS "Public read access on mise-images" ON storage.objects;
-DROP POLICY IF EXISTS "Owner insert on mise-images" ON storage.objects;
-DROP POLICY IF EXISTS "Owner update on mise-images" ON storage.objects;
-DROP POLICY IF EXISTS "Owner delete on mise-images" ON storage.objects;
-
-CREATE POLICY "Public read access on mise-images"
-ON storage.objects FOR SELECT TO public
-USING (bucket_id = 'mise-images');
-
-CREATE POLICY "Owner insert on mise-images"
-ON storage.objects FOR INSERT TO authenticated
-WITH CHECK (bucket_id = 'mise-images' AND auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid);
-
-CREATE POLICY "Owner update on mise-images"
-ON storage.objects FOR UPDATE TO authenticated
-USING (bucket_id = 'mise-images' AND auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid)
-WITH CHECK (bucket_id = 'mise-images' AND auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid);
-
-CREATE POLICY "Owner delete on mise-images"
-ON storage.objects FOR DELETE TO authenticated
-USING (bucket_id = 'mise-images' AND auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1ed656b6'::uuid);`;
+  const supabaseActive = isSupabaseConfigured();
 
   useEffect(() => {
     const s = getStoredSettings();
@@ -122,7 +79,7 @@ USING (bucket_id = 'mise-images' AND auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1
       setAuthError(error);
     } else {
       setSession(newSession);
-      setAuthPassword("");
+      setAuthPassword('');
     }
   }
 
@@ -132,24 +89,24 @@ USING (bucket_id = 'mise-images' AND auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1
   }
 
   function handleSaveKey() {
-    saveSettings({ geminiApiKey: apiKey.trim() });
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 2500);
+    saveSettings({ ...getStoredSettings(), geminiApiKey: apiKey.trim() || undefined });
+    setSavedKey(true);
+    setTimeout(() => setSavedKey(false), 2000);
   }
 
   function handleCopySql() {
-    navigator.clipboard.writeText(supabaseSql);
+    navigator.clipboard.writeText(SUPABASE_SQL);
     setCopiedSql(true);
-    setTimeout(() => setCopiedSql(false), 2500);
+    setTimeout(() => setCopiedSql(false), 2000);
   }
 
   function handleExport() {
     const jsonStr = exportRecipesAsJson();
-    const blob = new Blob([jsonStr], { type: "application/json" });
+    const blob = new Blob([jsonStr], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
+    const a = document.createElement('a');
     a.href = url;
-    a.download = `mise-recipes-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `archival-recipes-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -166,14 +123,12 @@ USING (bucket_id = 'mise-images' AND auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1
         const imported = importRecipesFromJson(text);
         onRecipesUpdated(imported);
         onClose();
-      } catch (err: any) {
-        setImportError(err.message || "Could not parse JSON recipe backup file.");
+      } catch (err) {
+        setImportError(err instanceof Error ? err.message : 'Could not parse JSON backup file.');
       }
     };
     reader.readAsText(file);
   }
-
-  const [isSyncing, setIsSyncing] = useState(false);
 
   async function handleRefreshFromCloud() {
     if (!supabaseActive) return;
@@ -187,78 +142,66 @@ USING (bucket_id = 'mise-images' AND auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#141312]/30 backdrop-blur-2xs flex items-center justify-center p-4">
-      <div className="bg-[#FAF8F4] w-full max-w-lg border border-[#DFDAD0] shadow-xl p-6 sm:p-8 space-y-6 text-[#141312] max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between pb-3 border-b border-[#DFDAD0]">
-          <h2 className="font-editorial text-2xl font-normal text-[#141312]">
-            Repository Settings
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-xs text-[#8E877C] hover:text-[#141312]"
-          >
-            ✕
+    <div
+      className="rec-overlay"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="rec-modal rec-modal-sm" role="dialog" aria-modal="true" aria-label="Archive Settings">
+        <div className="rec-modal-header">
+          <div>
+            <span className="rec-overline rec-accent">CONFIGURATION</span>
+            <h2 style={{ margin: '0.2rem 0 0', fontSize: '1.2rem', fontWeight: 800 }}>
+              Archive Settings
+            </h2>
+          </div>
+          <button type="button" className="rec-icon-btn" onClick={onClose} aria-label="Close">
+            <X size={15} />
           </button>
         </div>
 
-        {/* Gemini AI Status */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <label className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-[#141312]">
-              Gemini AI Engine
-            </label>
-            <span className="text-[10px] uppercase tracking-wider text-[#5B6651] font-medium">
-              ✓ Active via server
-            </span>
-          </div>
-          <p className="text-xs text-[#5C5851] leading-relaxed font-light">
-            Google AI Studio free key is active. Mise automatically parses TikTok video descriptions, web links, and provides culinary pairing notes.
-          </p>
-        </div>
+        <div className="rec-modal-body">
+          {/* Supabase Cloud Sync */}
+          <div className="rec-settings-section">
+            <div className="rec-settings-row">
+              <span className="rec-overline">Supabase Cloud Sync</span>
+              <span className={`rec-status-pill ${supabaseActive ? '' : 'muted'}`}>
+                {supabaseActive ? 'Connected' : 'Local Only'}
+              </span>
+            </div>
 
-        {/* Supabase Archival Project Sync */}
-        <div className="pt-4 border-t border-[#DFDAD0] space-y-3">
-          <div className="flex items-center justify-between">
-            <label className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-[#141312]">
-              Supabase Cloud Sync (Archival Project)
-            </label>
-            <span className={`text-[10px] uppercase tracking-wider font-medium ${supabaseActive ? "text-[#5B6651]" : "text-[#8E877C]"}`}>
-              {supabaseActive ? "✓ Connected" : "Local Storage Mode"}
-            </span>
-          </div>
+            <p style={{ margin: 0, fontSize: '12.5px', color: '#666666', lineHeight: 1.5 }}>
+              Recipes sync with <code className="rec-mono">public.mise_recipes</code> and photos
+              upload to <code className="rec-mono">mise-images</code>.
+            </p>
 
-          <p className="text-xs text-[#5C5851] leading-relaxed font-light">
-            Mise stores recipes in an isolated table named <code className="bg-[#EFECE5] px-1 py-0.5 rounded text-[11px] text-[#141312]">mise_recipes</code>, safely alongside your existing tables without touching any other data.
-          </p>
-
-          {supabaseActive && (
-            <div className="bg-[#F1EFEA] border border-[#DFDAD0] p-3.5 space-y-2.5">
-              {session?.user ? (
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="text-[#5C5851] truncate">
-                    Signed in as <span className="text-[#141312] font-medium">{session.user.email}</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleSignOut}
-                    className="text-xs text-[#8E877C] hover:text-[#141312] underline underline-offset-2 shrink-0"
+            {supabaseActive && (
+              <div className="rec-auth-box">
+                {session?.user ? (
+                  <div className="rec-settings-row">
+                    <span style={{ fontSize: '12.5px', color: '#1a1a1a' }}>
+                      Signed in as <strong>{session.user.email}</strong>
+                    </span>
+                    <button type="button" className="rec-btn-ghost" onClick={handleSignOut}>
+                      Sign Out
+                    </button>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={handleSignIn}
+                    style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}
                   >
-                    sign out
-                  </button>
-                </div>
-              ) : (
-                <form onSubmit={handleSignIn} className="space-y-2">
-                  <p className="text-[11px] text-[#5C5851] font-light">
-                    Sign in with your Supabase account to enable cloud writes &amp; image uploads.
-                  </p>
-                  <div className="flex flex-col sm:flex-row gap-2">
+                    <span style={{ fontSize: '12px', color: '#666666' }}>
+                      Sign in with your Archival Supabase account to enable cloud writes and photo uploads.
+                    </span>
                     <input
                       type="email"
                       value={authEmail}
                       onChange={(e) => setAuthEmail(e.target.value)}
                       placeholder="Email"
                       required
-                      className="flex-1 bg-white border border-[#DFDAD0] px-2.5 py-1.5 text-xs text-[#141312] focus:border-[#141312] focus:outline-none"
+                      className="rec-input"
                     />
                     <input
                       type="password"
@@ -266,81 +209,90 @@ USING (bucket_id = 'mise-images' AND auth.uid() = 'dcd2012e-9bf4-4ca0-a423-276b1
                       onChange={(e) => setAuthPassword(e.target.value)}
                       placeholder="Password"
                       required
-                      className="flex-1 bg-white border border-[#DFDAD0] px-2.5 py-1.5 text-xs text-[#141312] focus:border-[#141312] focus:outline-none"
+                      className="rec-input"
                     />
                     <button
                       type="submit"
                       disabled={authLoading}
-                      className="px-3.5 py-1.5 text-xs bg-[#141312] text-[#FAF8F4] hover:bg-[#2C2A29] disabled:opacity-50 shrink-0"
+                      className="rec-btn-primary"
+                      style={{ alignSelf: 'flex-start' }}
                     >
-                      {authLoading ? "..." : "sign in"}
+                      {authLoading ? 'Signing in...' : 'Sign In'}
                     </button>
-                  </div>
-                  {authError && (
-                    <p className="text-[11px] text-red-800">{authError}</p>
-                  )}
-                </form>
+                    {authError && (
+                      <span style={{ fontSize: '12px', color: '#ef4444' }}>{authError}</span>
+                    )}
+                  </form>
+                )}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+              {supabaseActive && (
+                <button
+                  type="button"
+                  className="rec-btn-secondary"
+                  onClick={handleRefreshFromCloud}
+                  disabled={isSyncing}
+                >
+                  <RefreshCw size={12} />
+                  {isSyncing ? 'Syncing...' : 'Refresh from Cloud'}
+                </button>
               )}
+              <button type="button" className="rec-btn-secondary" onClick={handleCopySql}>
+                {copiedSql ? <Check size={12} /> : <Copy size={12} />}
+                {copiedSql ? 'Copied SQL' : 'Copy SQL Schema'}
+              </button>
             </div>
-          )}
-
-          <div className="pt-1">
-            <button
-              onClick={handleCopySql}
-              className="px-3.5 py-1.5 text-xs text-[#141312] bg-white border border-[#DFDAD0] hover:border-[#141312] transition-colors inline-flex items-center gap-1.5"
-            >
-              <span>{copiedSql ? "✓ Copied to clipboard" : "Copy Supabase SQL Setup Script"}</span>
-            </button>
           </div>
-        </div>
 
-        {/* Manual Backup & Transfer */}
-        <div className="pt-4 border-t border-[#DFDAD0] space-y-3">
-          <label className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-[#141312]">
-            Offline Backup & Transfer
-          </label>
-          <p className="text-xs text-[#5C5851] leading-relaxed font-light">
-            Export a full JSON backup file to move recipes or keep a physical snapshot.
-          </p>
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              onClick={handleExport}
-              className="px-4 py-2 text-xs text-[#141312] bg-white border border-[#DFDAD0] hover:border-[#141312] transition-colors"
-            >
-              download json backup
-            </button>
-
-            <label className="cursor-pointer px-4 py-2 text-xs text-[#141312] bg-white border border-[#DFDAD0] hover:border-[#141312] transition-colors inline-block">
-              <span>restore from backup</span>
+          {/* Optional Gemini API Key */}
+          <div className="rec-settings-section">
+            <div className="rec-settings-row">
+              <span className="rec-overline">Optional Gemini API Key</span>
+              {savedKey && <span className="rec-status-pill">Saved</span>}
+            </div>
+            <p style={{ margin: 0, fontSize: '12.5px', color: '#666666', lineHeight: 1.5 }}>
+              Optional Google AI Studio key stored locally for AI recipe formatting and culinary
+              suggestions when offline from Vercel API routes.
+            </p>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
               <input
-                type="file"
-                accept=".json"
-                onChange={handleImportFile}
-                className="hidden"
+                type="password"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder="AIza..."
+                className="rec-input"
               />
-            </label>
+              <button type="button" className="rec-btn-secondary" onClick={handleSaveKey}>
+                Save
+              </button>
+            </div>
           </div>
 
-          {importError && (
-            <p className="text-xs text-red-800">{importError}</p>
-          )}
+          {/* Offline Backup */}
+          <div className="rec-settings-section">
+            <span className="rec-overline">Offline JSON Backup</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <button type="button" className="rec-btn-secondary" onClick={handleExport}>
+                <Download size={12} /> Download JSON
+              </button>
+              <label className="rec-btn-secondary" style={{ cursor: 'pointer' }}>
+                <Upload size={12} /> Restore JSON
+                <input
+                  type="file"
+                  accept=".json"
+                  onChange={handleImportFile}
+                  style={{ display: 'none' }}
+                />
+              </label>
+            </div>
+            {importError && (
+              <span style={{ fontSize: '12px', color: '#ef4444' }}>{importError}</span>
+            )}
+          </div>
         </div>
-
-        {/* Cloud Sync Status */}
-        {supabaseActive && (
-          <div className="pt-4 border-t border-[#DFDAD0] flex justify-between items-center text-xs">
-            <span className="text-[#5C5851]">Database: Supabase Archival</span>
-            <button
-              onClick={handleRefreshFromCloud}
-              disabled={isSyncing}
-              className="text-[#141312] hover:text-[#5B6651] underline underline-offset-2 disabled:opacity-50"
-            >
-              {isSyncing ? "refreshing..." : "refresh recipes from cloud"}
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );
-}
+};

@@ -1,12 +1,28 @@
-import { createClient, Session } from "@supabase/supabase-js";
-import { Recipe } from "@/types/recipe";
+import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
+import type { Recipe } from '../types/recipe';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const DEFAULT_SUPABASE_URL = 'https://oaqzbymmhusbhvscfcrp.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Y8hY9if-e5PdwcmCKALzsQ_bzUpYVHp';
 
-export const supabase =
+function getEnvValue(key: string): string | undefined {
+  if (typeof import.meta !== 'undefined' && import.meta.env) {
+    return (import.meta.env as Record<string, string | undefined>)[key];
+  }
+  return undefined;
+}
+
+const supabaseUrl = getEnvValue('VITE_SUPABASE_URL') || DEFAULT_SUPABASE_URL;
+const supabaseAnonKey = getEnvValue('VITE_SUPABASE_ANON_KEY') || DEFAULT_SUPABASE_ANON_KEY;
+
+export const supabase: SupabaseClient | null =
   supabaseUrl && supabaseAnonKey
-    ? createClient(supabaseUrl, supabaseAnonKey)
+    ? createClient(supabaseUrl, supabaseAnonKey, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+        },
+      })
     : null;
 
 export function isSupabaseConfigured(): boolean {
@@ -18,12 +34,12 @@ export async function getSupabaseSession(): Promise<Session | null> {
   try {
     const { data, error } = await supabase.auth.getSession();
     if (error) {
-      console.warn("Supabase session check failed:", error.message);
+      console.warn('Supabase session check failed:', error.message);
       return null;
     }
     return data.session ?? null;
   } catch (err) {
-    console.warn("Error checking Supabase session:", err);
+    console.warn('Error checking Supabase session:', err);
     return null;
   }
 }
@@ -33,7 +49,7 @@ export async function signInWithSupabase(
   password: string
 ): Promise<{ session: Session | null; error: string | null }> {
   if (!supabase) {
-    return { session: null, error: "Supabase is not configured." };
+    return { session: null, error: 'Supabase is not configured.' };
   }
   const { data, error } = await supabase.auth.signInWithPassword({
     email: email.trim(),
@@ -63,12 +79,13 @@ export function onSupabaseAuthChange(
 }
 
 // Convert database row to app Recipe type
-function mapRowToRecipe(row: any): Recipe {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapRowToRecipe(row: Record<string, any>): Recipe {
   return {
-    id: row.id,
-    title: row.title,
-    summary: row.summary || "",
-    source: row.source || "",
+    id: String(row.id),
+    title: String(row.title || 'Untitled Recipe'),
+    summary: row.summary || '',
+    source: row.source || '',
     sourceUrl: row.source_url || undefined,
     prepTimeMinutes: row.prep_time_minutes || 0,
     cookTimeMinutes: row.cook_time_minutes || 0,
@@ -77,14 +94,19 @@ function mapRowToRecipe(row: any): Recipe {
     imageUrl: row.image_url || undefined,
     ingredients: Array.isArray(row.ingredients) ? row.ingredients : [],
     instructions: Array.isArray(row.instructions) ? row.instructions : [],
-    notes: row.notes || "",
+    notes: row.notes || '',
     createdAt: row.created_at || new Date().toISOString(),
     favorite: !!row.favorite,
   };
 }
 
-// Convert app Recipe type to database row
+// Convert app Recipe type to database row — NEVER persist base64 data: URLs
 function mapRecipeToRow(recipe: Recipe) {
+  const safeImageUrl =
+    recipe.imageUrl && !recipe.imageUrl.trim().startsWith('data:')
+      ? recipe.imageUrl.trim()
+      : null;
+
   return {
     id: recipe.id,
     title: recipe.title,
@@ -95,7 +117,7 @@ function mapRecipeToRow(recipe: Recipe) {
     cook_time_minutes: recipe.cookTimeMinutes || 0,
     servings: recipe.servings || 2,
     tags: recipe.tags || [],
-    image_url: recipe.imageUrl || null,
+    image_url: safeImageUrl,
     ingredients: recipe.ingredients || [],
     instructions: recipe.instructions || [],
     notes: recipe.notes || null,
@@ -109,17 +131,17 @@ export async function fetchSupabaseRecipes(): Promise<Recipe[] | null> {
   if (!supabase) return null;
   try {
     const { data, error } = await supabase
-      .from("mise_recipes")
-      .select("*")
-      .order("created_at", { ascending: false });
+      .from('mise_recipes')
+      .select('*')
+      .order('created_at', { ascending: false });
 
     if (error) {
-      console.warn("Supabase fetch failed:", error.message);
+      console.warn('Supabase fetch failed:', error.message);
       return null;
     }
     return (data || []).map(mapRowToRecipe);
   } catch (err) {
-    console.warn("Error communicating with Supabase:", err);
+    console.warn('Error communicating with Supabase:', err);
     return null;
   }
 }
@@ -128,19 +150,19 @@ export async function upsertSupabaseRecipe(recipe: Recipe): Promise<boolean> {
   if (!supabase) return false;
   const session = await getSupabaseSession();
   if (!session?.user) {
-    console.warn("Supabase upsert blocked: active auth session required.");
+    console.warn('Supabase upsert blocked: active auth session required.');
     return false;
   }
   try {
     const row = mapRecipeToRow(recipe);
-    const { error } = await supabase.from("mise_recipes").upsert(row);
+    const { error } = await supabase.from('mise_recipes').upsert(row);
     if (error) {
-      console.warn("Supabase upsert failed:", error.message);
+      console.warn('Supabase upsert failed:', error.message);
       return false;
     }
     return true;
   } catch (err) {
-    console.warn("Error upserting to Supabase:", err);
+    console.warn('Error upserting to Supabase:', err);
     return false;
   }
 }
@@ -149,47 +171,106 @@ export async function deleteSupabaseRecipe(id: string): Promise<boolean> {
   if (!supabase) return false;
   const session = await getSupabaseSession();
   if (!session?.user) {
-    console.warn("Supabase delete blocked: active auth session required.");
+    console.warn('Supabase delete blocked: active auth session required.');
     return false;
   }
   try {
-    const { error } = await supabase.from("mise_recipes").delete().eq("id", id);
+    const { error } = await supabase.from('mise_recipes').delete().eq('id', id);
     if (error) {
-      console.warn("Supabase delete failed:", error.message);
+      console.warn('Supabase delete failed:', error.message);
       return false;
     }
     return true;
   } catch (err) {
-    console.warn("Error deleting from Supabase:", err);
+    console.warn('Error deleting from Supabase:', err);
     return false;
   }
 }
 
-export async function uploadRecipeImage(file: File): Promise<string | null> {
-  if (!supabase) return null;
+/**
+ * Resize and compress an image File in the browser to JPEG via Canvas
+ * before uploading to Supabase Storage `mise-images` (`recipes/<filename>.jpg`).
+ */
+export async function compressRecipeImage(
+  file: File,
+  maxDimension = 1400,
+  quality = 0.82
+): Promise<File> {
+  if (typeof window === 'undefined' || !file.type.startsWith('image/')) {
+    return file;
+  }
+
+  const bitmapUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Failed to decode image'));
+      el.src = bitmapUrl;
+    });
+
+    const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
+    const targetW = Math.max(1, Math.round(img.width * scale));
+    const targetH = Math.max(1, Math.round(img.height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, targetW, targetH);
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', quality)
+    );
+    if (!blob) return file;
+
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'recipe';
+    return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' });
+  } finally {
+    URL.revokeObjectURL(bitmapUrl);
+  }
+}
+
+export async function uploadRecipeImage(
+  file: File
+): Promise<{ url: string | null; error?: string }> {
+  if (!supabase) {
+    return { url: null, error: 'Supabase is not configured.' };
+  }
   const session = await getSupabaseSession();
   if (!session?.user) {
-    console.warn("Storage upload blocked: active auth session required.");
-    return null;
+    return {
+      url: null,
+      error: 'Sign in to Supabase in Settings to upload photos (or paste an image URL).',
+    };
   }
   try {
-    const fileExt = file.name.split(".").pop() || "jpg";
-    const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+    const compressed = await compressRecipeImage(file);
+    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}.jpg`;
     const filePath = `recipes/${fileName}`;
 
     const { error: uploadError } = await supabase.storage
-      .from("mise-images")
-      .upload(filePath, file, { cacheControl: "3600", upsert: true });
+      .from('mise-images')
+      .upload(filePath, compressed, {
+        contentType: 'image/jpeg',
+        cacheControl: '3600',
+        upsert: true,
+      });
 
     if (uploadError) {
-      console.warn("Storage upload failed:", uploadError.message);
-      return null;
+      console.warn('Storage upload failed:', uploadError.message);
+      return { url: null, error: uploadError.message };
     }
 
-    const { data } = supabase.storage.from("mise-images").getPublicUrl(filePath);
-    return data.publicUrl;
+    const { data } = supabase.storage.from('mise-images').getPublicUrl(filePath);
+    return { url: data.publicUrl };
   } catch (err) {
-    console.warn("Error uploading image to Supabase:", err);
-    return null;
+    const msg = err instanceof Error ? err.message : 'Error uploading image to Supabase';
+    console.warn('Error uploading image to Supabase:', err);
+    return { url: null, error: msg };
   }
 }

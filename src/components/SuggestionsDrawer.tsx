@@ -1,42 +1,43 @@
-"use client";
-
-import React, { useState } from "react";
-import { Recipe } from "@/types/recipe";
-import { getStoredSettings } from "@/lib/storage";
+import React, { useState } from 'react';
+import { Send, Sparkles, X } from 'lucide-react';
+import type { Recipe } from '../types/recipe';
+import { getStoredSettings } from '../lib/storage';
+import { generateLocalSuggestion } from '../lib/parser';
 
 interface SuggestionsDrawerProps {
   recipes: Recipe[];
   onClose: () => void;
-  onSelectRecipeTitle?: (title: string) => void;
 }
 
-export function SuggestionsDrawer({
+const SUGGESTED_PROMPTS = [
+  'What can I cook with rye bread, butter, and eggs?',
+  'Suggest a simple seasonal salad or side to pair with pasta.',
+  'Give me a bright morning idea using citrus and yogurt.',
+  'What sweet afternoon bake should I try this week?',
+];
+
+export const SuggestionsDrawer: React.FC<SuggestionsDrawerProps> = ({
   recipes,
   onClose,
-  onSelectRecipeTitle,
-}: SuggestionsDrawerProps) {
-  const [prompt, setPrompt] = useState("");
+}) => {
+  const [prompt, setPrompt] = useState('');
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState<string | null>(null);
-
-  const suggestedPrompts = [
-    "What can I cook with rye bread, butter, and eggs?",
-    "Suggest a simple seasonal accompaniment or salad for pasta.",
-    "Give me an elevated breakfast idea using citrus and yogurt.",
-    "What sweet afternoon bake should I try this week?",
-  ];
+  const [poweredBy, setPoweredBy] = useState<'gemini' | 'local' | null>(null);
 
   async function handleSend(queryText?: string) {
-    const q = queryText || prompt;
-    if (!q.trim()) return;
+    const q = (queryText ?? prompt).trim();
+    if (!q) return;
     setLoading(true);
     setResponse(null);
+    setPoweredBy(null);
+
+    const settings = getStoredSettings();
 
     try {
-      const settings = getStoredSettings();
-      const res = await fetch("/api/suggestions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
+      const res = await fetch('/api/suggestions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt: q,
           recipes,
@@ -44,109 +45,159 @@ export function SuggestionsDrawer({
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to get suggestions");
-      setResponse(data.suggestion);
-    } catch (err: any) {
-      setResponse(err.message || "Could not generate suggestion right now.");
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const data = await res.json();
+        if (data.suggestion) {
+          setResponse(data.suggestion);
+          setPoweredBy(data.poweredBy === 'gemini' ? 'gemini' : 'local');
+          return;
+        }
+      }
+      throw new Error('Serverless suggestions unavailable');
+    } catch {
+      // Fallback: direct Gemini API if key is set locally, else local ingredient/tag matcher
+      if (settings.geminiApiKey) {
+        try {
+          const summaries = recipes.map((r) => ({
+            title: r.title,
+            tags: r.tags,
+            ingredients: r.ingredients.map((i) => i.name),
+          }));
+          const gemRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${settings.geminiApiKey}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    parts: [
+                      {
+                        text: `You are a concise culinary editor. Saved recipes: ${JSON.stringify(
+                          summaries
+                        )}. Request: "${q}". Reply briefly with pairings or archive matches.`,
+                      },
+                    ],
+                  },
+                ],
+                generationConfig: { temperature: 0.7, maxOutputTokens: 450 },
+              }),
+            }
+          );
+          if (gemRes.ok) {
+            const gemData = await gemRes.json();
+            const reply = gemData.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (reply) {
+              setResponse(reply);
+              setPoweredBy('gemini');
+              return;
+            }
+          }
+        } catch (err) {
+          console.warn('Direct Gemini suggestion failed, using local matcher:', err);
+        }
+      }
+
+      setResponse(generateLocalSuggestion(q, recipes));
+      setPoweredBy('local');
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#141312]/30 backdrop-blur-2xs flex justify-end">
-      <div className="bg-[#FAF8F4] w-full max-w-md h-full border-l border-[#DFDAD0] flex flex-col">
-        {/* Header */}
-        <div className="px-6 py-5 border-b border-[#DFDAD0] flex items-center justify-between">
+    <div
+      className="rec-drawer-overlay"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <aside className="rec-drawer" role="dialog" aria-modal="true" aria-label="Culinary Suggestions">
+        <div className="rec-modal-header">
           <div>
-            <h2 className="font-editorial text-xl font-normal text-[#141312]">
-              pantry notes & variations
+            <span className="rec-overline rec-accent">CULINARY JOURNAL</span>
+            <h2 style={{ margin: '0.2rem 0 0', fontSize: '1.15rem', fontWeight: 800 }}>
+              Pantry Notes &amp; Variations
             </h2>
-            <span className="text-[10px] tracking-widest uppercase text-[#8E877C]">
-              culinary journal
-            </span>
           </div>
-          <button
-            onClick={onClose}
-            className="text-xs text-[#8E877C] hover:text-[#141312]"
-          >
-            ✕
+          <button type="button" className="rec-icon-btn" onClick={onClose} aria-label="Close drawer">
+            <X size={15} />
           </button>
         </div>
 
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          <p className="text-xs text-[#5C5851] leading-relaxed font-light">
-            Inquire about pairings, ingredient substitutions, or suggestions drawn from your saved collection.
+        <div className="rec-drawer-body">
+          <p style={{ margin: 0, fontSize: '13px', color: '#666666', lineHeight: 1.55 }}>
+            Ask about pairings, ingredient substitutions, or matches drawn from your saved archive.
           </p>
 
-          {/* Prompts list */}
-          <div className="space-y-2">
-            <span className="text-[10px] tracking-[0.18em] uppercase text-[#8E877C]">
-              Inspirations
-            </span>
-            <div className="flex flex-col gap-2">
-              {suggestedPrompts.map((p) => (
-                <button
-                  key={p}
-                  onClick={() => {
-                    setPrompt(p);
-                    handleSend(p);
-                  }}
-                  className="text-left text-xs p-3 bg-white border border-[#DFDAD0] hover:border-[#141312] text-[#2C2A29] transition-colors leading-relaxed font-light"
-                >
-                  "{p}"
-                </button>
-              ))}
-            </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <span className="rec-overline">Prompt Ideas</span>
+            {SUGGESTED_PROMPTS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className="rec-prompt-btn"
+                onClick={() => {
+                  setPrompt(p);
+                  handleSend(p);
+                }}
+              >
+                &ldquo;{p}&rdquo;
+              </button>
+            ))}
           </div>
 
-          {/* Output Card */}
           {loading && (
-            <div className="p-4 border border-[#DFDAD0] bg-[#F6F3EC] text-xs text-[#5C5851] italic font-editorial">
-              reflecting on flavor notes...
+            <div style={{ padding: '1rem', border: '1px solid rgba(0,0,0,0.08)', background: '#fafafa' }}>
+              <span className="rec-editorial" style={{ fontSize: '1.05rem', color: '#666666' }}>
+                Consulting pantry notes...
+              </span>
             </div>
           )}
 
           {response && (
-            <div className="p-5 bg-white border border-[#DFDAD0] space-y-2">
-              <span className="text-[10px] tracking-widest uppercase text-[#8E877C] block">
-                kitchen note
-              </span>
-              <div className="font-editorial text-base text-[#141312] leading-relaxed whitespace-pre-line">
-                {response}
+            <div className="rec-suggestion-card">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span className="rec-overline rec-accent" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                  <Sparkles size={10} /> Kitchen Note
+                </span>
+                {poweredBy && (
+                  <span className="rec-overline">
+                    {poweredBy === 'gemini' ? 'GEMINI' : 'LOCAL INDEX'}
+                  </span>
+                )}
               </div>
+              <div className="rec-suggestion-text">{response}</div>
             </div>
           )}
         </div>
 
-        {/* Input Bar */}
-        <div className="p-4 bg-[#F6F3EC] border-t border-[#DFDAD0]">
+        <div className="rec-drawer-footer">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               handleSend();
             }}
-            className="flex gap-2"
           >
             <input
               type="text"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               placeholder="e.g. Sourdough, ricotta, and lemons..."
-              className="flex-1 bg-white border border-[#D8D2C6] px-3.5 py-2 text-xs text-[#141312] placeholder-[#8E877C] focus:border-[#141312] focus:outline-none"
+              className="rec-input"
             />
             <button
               type="submit"
               disabled={loading || !prompt.trim()}
-              className="px-4 py-2 text-xs text-[#FAF8F4] bg-[#141312] hover:bg-[#2C2A29] disabled:opacity-40 transition-colors shrink-0"
+              className="rec-btn-primary"
+              style={{ flexShrink: 0 }}
             >
-              ask
+              <Send size={12} /> Ask
             </button>
           </form>
         </div>
-      </div>
+      </aside>
     </div>
   );
-}
+};
