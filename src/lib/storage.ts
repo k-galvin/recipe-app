@@ -5,7 +5,6 @@ const SETTINGS_KEY = 'atelier_settings_v1';
 
 export interface UserSettings {
   geminiApiKey?: string;
-  defaultServings?: number;
 }
 
 export function getStoredRecipes(): Recipe[] {

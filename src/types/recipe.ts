@@ -32,16 +32,3 @@ export interface Recipe {
   createdAt: string;
   favorite?: boolean;
 }
-
-export interface CookingState {
-  recipeId: string;
-  scaledServings: number;
-  checkedIngredients: Record<string, boolean>;
-  completedSteps: Record<string, boolean>;
-  activeTimer?: {
-    stepId: string;
-    totalSeconds: number;
-    remainingSeconds: number;
-    isRunning: boolean;
-  } | null;
-}
