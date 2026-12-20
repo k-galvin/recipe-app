@@ -132,8 +132,8 @@ export const PANTRY_SPRITES: SpriteOption[] = [
   { key: 'olive_oil', label: 'Oils & Vinegar', imageUrl: '/kitchen/items/olive_oil.png' },
   { key: 'tinned', label: 'Tinned & Canned', imageUrl: '/kitchen/items/tinned.png' },
   // Coffee, tea & treats
-  { key: 'matcha', label: "Rocky's Matcha", imageUrl: '/kitchen/items/matcha.png' },
-  { key: 'chai', label: 'Dishoom Chai', imageUrl: '/kitchen/items/chai.png' },
+  { key: 'matcha', label: "Rocky's Matcha", imageUrl: '/kitchen/items/matcha.png?v=2' },
+  { key: 'chai', label: 'Dishoom Chai', imageUrl: '/kitchen/items/chai.png?v=2' },
   { key: 'coffee_beans', label: 'Coffee Beans', imageUrl: '/kitchen/items/coffee_beans.png' },
   { key: 'tea_tin', label: 'Loose-Leaf Tea', imageUrl: '/kitchen/items/tea_tin.png' },
   { key: 'chocolate', label: 'Treats & Snacks', imageUrl: '/kitchen/items/chocolate.png' },
