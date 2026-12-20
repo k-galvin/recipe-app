@@ -211,7 +211,10 @@ export const PantryView: React.FC<PantryViewProps> = ({
             draggable={false}
           />
         </div>
-        <span className="kit-item-tag">{item.name}</span>
+        <span className="kit-item-tag" aria-hidden="true">
+          {item.name}
+          {item.quantity ? <span className="kit-item-tag-qty"> · {item.quantity}</span> : null}
+        </span>
       </button>
     );
   }
