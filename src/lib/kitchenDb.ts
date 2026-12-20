@@ -18,18 +18,12 @@ import type {
   LattePour,
   LattePattern,
 } from '../types/palateAndLatte';
-import type {
-  DishCourse,
-  FieldGuideSpotSummary,
-  RestaurantDish,
-} from '../types/dishLog';
 
 const LS_PANTRY = 'archival_kitchen_pantry_v1';
 const LS_MEAL_PLAN = 'archival_kitchen_meal_plan_v1';
 const LS_GROCERY = 'archival_kitchen_grocery_v1';
 const LS_PALATE = 'archival_kitchen_palate_v1';
 const LS_LATTE = 'archival_kitchen_latte_v1';
-const LS_DISHES = 'archival_kitchen_dishes_v1';
 
 // ── Local Storage Helpers ───────────────────────────────────────────────────
 
@@ -509,150 +503,4 @@ export async function deleteLattePour(id: string): Promise<boolean> {
     return false;
   }
   return true;
-}
-
-// ── Restaurant Dish Log & Field Guide Spots ─────────────────────────────────
-
-export function loadLocalDishes(): RestaurantDish[] {
-  try {
-    const raw = localStorage.getItem(LS_DISHES);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveLocalDishes(dishes: RestaurantDish[]): void {
-  try {
-    localStorage.setItem(LS_DISHES, JSON.stringify(dishes));
-  } catch {
-    // ignore
-  }
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function mapDishRow(row: Record<string, any>): RestaurantDish {
-  return {
-    id: String(row.id),
-    spotId: row.spot_id || null,
-    spotName: String(row.spot_name || ''),
-    city: row.city || '',
-    neighborhood: row.neighborhood || '',
-    dishName: String(row.dish_name || ''),
-    course: (row.course || 'main') as DishCourse,
-    mustReorder: row.must_reorder !== false,
-    rating: Number(row.rating || 5),
-    imageUrl: row.image_url || null,
-    notes: row.notes || '',
-    recipeId: row.recipe_id || null,
-    createdAt: row.created_at || new Date().toISOString(),
-    updatedAt: row.updated_at || new Date().toISOString(),
-  };
-}
-
-function toDishRow(dish: RestaurantDish) {
-  const safeUrl =
-    dish.imageUrl && !dish.imageUrl.trim().startsWith('data:')
-      ? dish.imageUrl.trim()
-      : null;
-
-  return {
-    id: dish.id,
-    spot_id: dish.spotId || null,
-    spot_name: dish.spotName,
-    city: dish.city || '',
-    neighborhood: dish.neighborhood || '',
-    dish_name: dish.dishName,
-    course: dish.course || 'main',
-    must_reorder: !!dish.mustReorder,
-    rating: dish.rating || 5,
-    image_url: safeUrl,
-    notes: dish.notes || '',
-    recipe_id: dish.recipeId || null,
-    created_at: dish.createdAt,
-    updated_at: new Date().toISOString(),
-  };
-}
-
-export async function fetchRestaurantDishes(): Promise<RestaurantDish[] | null> {
-  if (!supabase) return null;
-  try {
-    const { data, error } = await supabase
-      .from('kitchen_restaurant_dishes')
-      .select(
-        'id, spot_id, spot_name, city, neighborhood, dish_name, course, must_reorder, rating, image_url, notes, recipe_id, created_at, updated_at'
-      )
-      .order('created_at', { ascending: false });
-    if (error) {
-      console.warn('Dishes fetch failed:', error.message);
-      return null;
-    }
-    return (data || []).map(mapDishRow);
-  } catch {
-    return null;
-  }
-}
-
-export async function upsertRestaurantDish(dish: RestaurantDish): Promise<boolean> {
-  if (!supabase) return false;
-  const session = await getSupabaseSession();
-  if (!session?.user) return false;
-  const { error } = await supabase
-    .from('kitchen_restaurant_dishes')
-    .upsert(toDishRow(dish));
-  if (error) {
-    console.warn('Dish upsert failed:', error.message);
-    return false;
-  }
-  return true;
-}
-
-export async function deleteRestaurantDish(id: string): Promise<boolean> {
-  if (!supabase) return false;
-  const session = await getSupabaseSession();
-  if (!session?.user) return false;
-  const { error } = await supabase
-    .from('kitchen_restaurant_dishes')
-    .delete()
-    .eq('id', id);
-  if (error) {
-    console.warn('Dish delete failed:', error.message);
-    return false;
-  }
-  return true;
-}
-
-export async function fetchFieldGuideFoodSpots(): Promise<FieldGuideSpotSummary[]> {
-  if (!supabase) return [];
-  try {
-    const { data, error } = await supabase
-      .from('spots')
-      .select('id, name, city, neighborhood, category, status')
-      .in('category', [
-        'food_wine',
-        'matcha_coffee',
-        'pastry_bakery',
-        'bars_nightlife',
-        'brunch_lunch',
-      ])
-      .order('name', { ascending: true });
-    if (error || !data) return [];
-    // Sort visited spots first so logged dining spots float to the top
-    return data
-      .map((s) => ({
-        id: String(s.id),
-        name: String(s.name || ''),
-        city: String(s.city || ''),
-        neighborhood: String(s.neighborhood || ''),
-        category: String(s.category || ''),
-        status: String(s.status || ''),
-      }))
-      .sort((a, b) => {
-        if (a.status === 'visited' && b.status !== 'visited') return -1;
-        if (a.status !== 'visited' && b.status === 'visited') return 1;
-        return a.name.localeCompare(b.name);
-      });
-  } catch {
-    return [];
-  }
 }
