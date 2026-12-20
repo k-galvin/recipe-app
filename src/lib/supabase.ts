@@ -236,7 +236,8 @@ export async function compressRecipeImage(
 }
 
 export async function uploadRecipeImage(
-  file: File
+  file: File,
+  folder = 'recipes'
 ): Promise<{ url: string | null; error?: string }> {
   if (!supabase) {
     return { url: null, error: 'Supabase is not configured.' };
@@ -245,13 +246,13 @@ export async function uploadRecipeImage(
   if (!session?.user) {
     return {
       url: null,
-      error: 'Sign in to Supabase in Settings to upload photos (or paste an image URL).',
+      error: 'Sign in in Settings to upload photos (or paste an image URL).',
     };
   }
   try {
     const compressed = await compressRecipeImage(file);
     const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}.jpg`;
-    const filePath = `recipes/${fileName}`;
+    const filePath = `${folder}/${fileName}`;
 
     const { error: uploadError } = await supabase.storage
       .from('mise-images')

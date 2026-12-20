@@ -1893,7 +1893,7 @@
 
     @media (max-width: 900px) {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(5, 1fr);
     }
   }
 
@@ -3122,5 +3122,779 @@
   .kit-grocery-footer {
     padding-top: 0.65rem;
     border-top: 1px dashed rgba(0, 0, 0, 0.18);
+  }
+
+  // ===========================================================================
+  // PALATE LAB & LATTE ART STUDIO
+  // ===========================================================================
+  .kit-palate-view,
+  .kit-latte-view {
+    display: flex;
+    flex-direction: column;
+    gap: 1.85rem;
+  }
+
+  .kit-palate-section,
+  .kit-latte-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .kit-section-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .kit-section-title {
+    margin: 0.2rem 0 0;
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .kit-soft-empty {
+    padding: 1.35rem 1.25rem;
+    border: 1px dashed rgba(0, 0, 0, 0.14);
+    background: #faf9f6;
+    font-size: 13px;
+    color: colors.$text-medium-gray;
+    line-height: 1.55;
+  }
+
+  // --- OBSESSIONS ---
+  .kit-obs-recs {
+    border: 1px solid rgba(colors.$accent-blue, 0.28);
+    background: rgba(colors.$accent-blue, 0.025);
+    padding: 1rem 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .kit-obs-recs-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .kit-obs-recs-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+
+    @media (max-width: 820px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .kit-obs-rec-card {
+    background: colors.$white;
+    border: 1px solid colors.$hairline-strong;
+    padding: 0.9rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .kit-obs-rec-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: colors.$text-black;
+  }
+
+  .kit-obs-rec-why {
+    margin: 0;
+    font-size: 12.5px;
+    color: colors.$text-medium-gray;
+    line-height: 1.45;
+  }
+
+  .kit-obs-rec-try {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-style: italic;
+    font-size: 0.92rem;
+    color: colors.$accent-blue;
+  }
+
+  .kit-obs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 0.85rem;
+  }
+
+  .kit-obs-card {
+    border: 1px solid colors.$hairline-strong;
+    background: #fffdf9;
+    padding: 0.95rem 1.05rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .kit-obs-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .kit-era-stamp {
+    padding: 0.14rem 0.42rem;
+    background: rgba(colors.$accent-blue, 0.08);
+    color: colors.$accent-blue;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+  }
+
+  .kit-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+  }
+
+  .kit-obs-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  .kit-obs-note {
+    margin: 0;
+    font-family: "Instrument Serif", Georgia, serif;
+    font-style: italic;
+    font-size: 0.95rem;
+    color: colors.$text-medium-gray;
+  }
+
+  .kit-past-eras {
+    padding-top: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  // --- FAVORITE INGREDIENTS ---
+  .kit-fav-cloud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .kit-fav-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.42rem 0.72rem;
+    background: colors.$white;
+    border: 1px solid colors.$hairline-strong;
+    font-size: 13px;
+    font-weight: 600;
+    color: colors.$text-black;
+
+    &.is-past {
+      opacity: 0.7;
+      background: colors.$gray;
+    }
+  }
+
+  .kit-fav-heart {
+    color: colors.$accent-blue;
+  }
+
+  .kit-fav-note {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 0.92rem;
+    color: colors.$text-medium-gray;
+  }
+
+  .kit-mini-btn {
+    background: none;
+    border: none;
+    padding: 0 0.2rem;
+    color: colors.$text-light-gray;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 10px;
+    cursor: pointer;
+
+    &:hover {
+      color: colors.$accent-blue;
+    }
+  }
+
+  // --- LEARNING TO LOVE ---
+  .kit-learning-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 1rem;
+  }
+
+  .kit-learning-card {
+    border: 1px solid colors.$hairline-strong;
+    background: colors.$white;
+    padding: 1.05rem 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+
+    &.is-converted {
+      border-color: rgba(colors.$accent-blue, 0.45);
+      background: rgba(colors.$accent-blue, 0.02);
+    }
+  }
+
+  .kit-learning-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .kit-learning-name {
+    font-size: 1.05rem;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .kit-converted-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.14rem 0.42rem;
+    background: colors.$accent-blue;
+    color: colors.$white;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+  }
+
+  .kit-learning-note {
+    margin: 0.2rem 0 0;
+    font-size: 12.5px;
+    color: colors.$text-medium-gray;
+  }
+
+  .kit-stage-meter {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 3px;
+  }
+
+  .kit-stage-step {
+    padding: 0.4rem 0.2rem;
+    border: 1px solid colors.$hairline;
+    background: colors.$gray;
+    color: colors.$text-light-gray;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 7.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s ease;
+
+    &:hover {
+      border-color: colors.$accent-blue;
+      color: colors.$text-black;
+    }
+
+    &.is-reached {
+      background: rgba(colors.$accent-blue, 0.12);
+      border-color: rgba(colors.$accent-blue, 0.35);
+      color: colors.$accent-blue;
+    }
+
+    &.is-current {
+      background: colors.$accent-blue;
+      border-color: colors.$accent-blue;
+      color: colors.$white;
+    }
+  }
+
+  .kit-gateway-box {
+    padding: 0.65rem 0.8rem;
+    background: #faf8f4;
+    border-left: 2px solid #c9b89c;
+
+    p {
+      margin: 0.25rem 0 0;
+      font-family: "Instrument Serif", Georgia, serif;
+      font-style: italic;
+      font-size: 0.96rem;
+      color: colors.$text-black;
+      line-height: 1.45;
+    }
+  }
+
+  .kit-tasting-area {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .kit-tasting-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+
+    li {
+      display: flex;
+      align-items: baseline;
+      gap: 0.45rem;
+      font-size: 12px;
+      padding: 0.3rem 0;
+      border-bottom: 1px solid colors.$hairline;
+    }
+  }
+
+  .kit-tasting-date {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 9px;
+    color: colors.$text-light-gray;
+    flex-shrink: 0;
+  }
+
+  .kit-vibe-dot {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8px;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 0.08rem 0.3rem;
+    flex-shrink: 0;
+
+    &.vibe-liked {
+      background: #dcfce7;
+      color: #15803d;
+    }
+    &.vibe-okay {
+      background: #fef3c7;
+      color: #b45309;
+    }
+    &.vibe-nope {
+      background: #f1f5f9;
+      color: #64748b;
+    }
+  }
+
+  .kit-tasting-text {
+    color: colors.$text-black;
+  }
+
+  .kit-try-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 0.7rem;
+    background: colors.$gray;
+    border: 1px solid colors.$hairline;
+  }
+
+  .kit-try-form-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  // --- LATTE ART STUDIO ---
+  .kit-latte-ladder {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.75rem;
+
+    @media (max-width: 960px) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    @media (max-width: 560px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .kit-latte-step-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.85rem 0.5rem 0.75rem;
+    background: #fcfaf6;
+    border: 1px solid colors.$hairline-strong;
+    cursor: pointer;
+    transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+
+    &:hover {
+      transform: translateY(-3px);
+      border-color: colors.$text-black;
+    }
+
+    &.active {
+      background: colors.$white;
+      border-color: colors.$accent-blue;
+      box-shadow: inset 0 2px 0 colors.$accent-blue, 0 10px 22px rgba(0, 71, 171, 0.08);
+    }
+  }
+
+  .kit-latte-step-num {
+    position: absolute;
+    top: 6px;
+    left: 8px;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8.5px;
+    font-weight: 700;
+    color: colors.$text-light-gray;
+  }
+
+  .kit-latte-cup-img {
+    width: 78px;
+    height: 78px;
+    object-fit: contain;
+  }
+
+  .kit-latte-step-name {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: colors.$text-black;
+    text-align: center;
+  }
+
+  .kit-latte-step-count {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8.5px;
+    color: colors.$accent-blue;
+  }
+
+  .kit-pour-guide {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 1.5rem;
+    border: 1px solid colors.$hairline-strong;
+    background: colors.$white;
+    padding: 1.25rem 1.4rem;
+
+    @media (max-width: 780px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .kit-pour-guide-visual {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.35rem;
+    padding-right: 1.25rem;
+    border-right: 1px solid colors.$hairline;
+
+    @media (max-width: 780px) {
+      padding-right: 0;
+      padding-bottom: 1rem;
+      border-right: none;
+      border-bottom: 1px solid colors.$hairline;
+    }
+
+    img {
+      width: 112px;
+      height: 112px;
+      object-fit: contain;
+    }
+
+    h3 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    p {
+      margin: 0;
+      font-family: "Instrument Serif", Georgia, serif;
+      font-style: italic;
+      font-size: 0.96rem;
+      color: colors.$text-medium-gray;
+      line-height: 1.45;
+    }
+  }
+
+  .kit-pour-guide-details {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    justify-content: center;
+  }
+
+  .kit-pour-specs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+
+    @media (max-width: 640px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .kit-pour-spec {
+    background: colors.$gray;
+    border: 1px solid colors.$hairline;
+    padding: 0.55rem 0.7rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .kit-pour-cues {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+
+    li {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      font-size: 13px;
+      line-height: 1.5;
+      color: colors.$text-black;
+    }
+  }
+
+  .kit-cue-num {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    background: rgba(colors.$accent-blue, 0.08);
+    color: colors.$accent-blue;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  // --- TROUBLESHOOTER ---
+  .kit-trouble-box {
+    border: 1px solid colors.$hairline-strong;
+    background: #faf9f6;
+    padding: 1.1rem 1.25rem;
+  }
+
+  .kit-trouble-answer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid colors.$hairline;
+
+    @media (max-width: 640px) {
+      grid-template-columns: 1fr;
+    }
+
+    p {
+      margin: 0.25rem 0 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: colors.$text-black;
+    }
+  }
+
+  // --- POUR JOURNAL ---
+  .kit-pour-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+    gap: 1rem;
+  }
+
+  .kit-pour-card {
+    border: 1px solid colors.$hairline-strong;
+    background: colors.$white;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .kit-pour-photo-wrap {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    background: #faf8f4;
+    overflow: hidden;
+
+    > img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .kit-pour-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    img {
+      width: 64%;
+      height: 64%;
+      object-fit: contain;
+      opacity: 0.85;
+    }
+  }
+
+  .kit-pour-del {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 26px;
+    height: 26px;
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid colors.$hairline-strong;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: colors.$text-medium-gray;
+    cursor: pointer;
+
+    &:hover {
+      color: colors.$error-red;
+      border-color: colors.$error-red;
+    }
+  }
+
+  .kit-pour-card-body {
+    padding: 0.75rem 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .kit-pour-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .kit-pour-date {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 9px;
+    color: colors.$text-light-gray;
+  }
+
+  .kit-pour-rating-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .kit-pour-milk {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: colors.$text-medium-gray;
+  }
+
+  .kit-pour-stars {
+    display: inline-flex;
+    gap: 2px;
+  }
+
+  .kit-pour-notes {
+    margin: 0.15rem 0 0;
+    font-family: "Instrument Serif", Georgia, serif;
+    font-style: italic;
+    font-size: 0.92rem;
+    color: colors.$text-black;
+    line-height: 1.4;
+  }
+
+  // --- DAILY RATIOS ---
+  .kit-ratios-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+
+    @media (max-width: 780px) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .kit-ratio-card {
+    border: 1px solid colors.$hairline-strong;
+    background: colors.$white;
+    padding: 0.85rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .kit-ratio-name {
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+
+  .kit-ratio-spec {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 10px;
+    color: colors.$accent-blue;
+    font-weight: 600;
+  }
+
+  .kit-ratio-note {
+    margin: 0.15rem 0 0;
+    font-family: "Instrument Serif", Georgia, serif;
+    font-style: italic;
+    font-size: 0.92rem;
+    color: colors.$text-medium-gray;
+  }
+
+  // --- PHOTO UPLOAD DROP ---
+  .kit-upload-drop {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 1.15rem;
+    border: 1px dashed rgba(colors.$accent-blue, 0.4);
+    background: rgba(colors.$accent-blue, 0.025);
+    color: colors.$accent-blue;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+
+    &:hover {
+      background: rgba(colors.$accent-blue, 0.06);
+    }
+  }
+
+  .kit-upload-preview {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+
+    img {
+      width: 72px;
+      height: 72px;
+      object-fit: cover;
+      border: 1px solid colors.$hairline-strong;
+    }
   }
 }

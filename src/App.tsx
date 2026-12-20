@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { BookOpen, CalendarDays, Clock, Heart, Plus, Refrigerator, Search } from 'lucide-react';
+import { BookOpen, CalendarDays, Clock, Coffee, Heart, Plus, Refrigerator, Search } from 'lucide-react';
 import type { Recipe } from './types/recipe';
 import {
   getMondayIso,
@@ -9,6 +9,7 @@ import {
   type MealPlanEntry,
   type PantryItem,
 } from './types/kitchen';
+import type { LattePour, PalateItem } from './types/palateAndLatte';
 import { getStoredRecipes, saveRecipes } from './lib/storage';
 import {
   isSupabaseConfigured,
@@ -36,6 +37,16 @@ import {
   upsertGroceryItem,
   upsertGroceryItems,
   deleteGroceryItem,
+  loadLocalPalate,
+  saveLocalPalate,
+  fetchPalateItems,
+  upsertPalateItem,
+  deletePalateItem,
+  loadLocalLattePours,
+  saveLocalLattePours,
+  fetchLattePours,
+  upsertLattePour,
+  deleteLattePour,
 } from './lib/kitchenDb';
 import { Spine } from './components/Spine';
 import { TopNav } from './components/TopNav';
@@ -47,6 +58,8 @@ import { SuggestionsDrawer } from './components/SuggestionsDrawer';
 import { SettingsModal } from './components/SettingsModal';
 import { PantryView } from './components/PantryView';
 import { MealPlanView } from './components/MealPlanView';
+import { PalateLabView } from './components/PalateLabView';
+import { LatteArtView } from './components/LatteArtView';
 import './styles/recipes.scss';
 
 const CORE_CATEGORIES = ['All', 'Morning', 'Bread', 'Pastry', 'Sweets', 'Savory'];
@@ -63,6 +76,8 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
   const [pantryItems, setPantryItems] = useState<PantryItem[]>([]);
   const [mealEntries, setMealEntries] = useState<MealPlanEntry[]>([]);
   const [groceryItems, setGroceryItems] = useState<GroceryItem[]>([]);
+  const [palateItems, setPalateItems] = useState<PalateItem[]>([]);
+  const [lattePours, setLattePours] = useState<LattePour[]>([]);
   const [weekOffset, setWeekOffset] = useState(0);
 
   // Recipe filters
@@ -96,6 +111,12 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
     const cachedGrocery = loadLocalGrocery();
     if (cachedGrocery.length > 0) setGroceryItems(cachedGrocery);
 
+    const cachedPalate = loadLocalPalate();
+    if (cachedPalate.length > 0) setPalateItems(cachedPalate);
+
+    const cachedLatte = loadLocalLattePours();
+    if (cachedLatte.length > 0) setLattePours(cachedLatte);
+
     if (isSupabaseConfigured()) {
       fetchSupabaseRecipes().then((remote) => {
         if (remote !== null) {
@@ -115,6 +136,20 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
         if (remote !== null) {
           setGroceryItems(remote);
           saveLocalGrocery(remote);
+        }
+      });
+
+      fetchPalateItems().then((remote) => {
+        if (remote !== null) {
+          setPalateItems(remote);
+          saveLocalPalate(remote);
+        }
+      });
+
+      fetchLattePours().then((remote) => {
+        if (remote !== null) {
+          setLattePours(remote);
+          saveLocalLattePours(remote);
         }
       });
 
@@ -281,6 +316,54 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
     }
   }
 
+  // ── Palate Lab Handlers ────────────────────────────────────────────────────
+  function handleSavePalateItem(item: PalateItem) {
+    setPalateItems((prev) => {
+      const exists = prev.some((p) => p.id === item.id);
+      const next = exists ? prev.map((p) => (p.id === item.id ? item : p)) : [item, ...prev];
+      saveLocalPalate(next);
+      return next;
+    });
+    if (isSupabaseConfigured()) {
+      upsertPalateItem(item);
+    }
+  }
+
+  function handleDeletePalateItem(id: string) {
+    setPalateItems((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      saveLocalPalate(next);
+      return next;
+    });
+    if (isSupabaseConfigured()) {
+      deletePalateItem(id);
+    }
+  }
+
+  // ── Latte Art Handlers ─────────────────────────────────────────────────────
+  function handleSaveLattePour(pour: LattePour) {
+    setLattePours((prev) => {
+      const exists = prev.some((p) => p.id === pour.id);
+      const next = exists ? prev.map((p) => (p.id === pour.id ? pour : p)) : [pour, ...prev];
+      saveLocalLattePours(next);
+      return next;
+    });
+    if (isSupabaseConfigured()) {
+      upsertLattePour(pour);
+    }
+  }
+
+  function handleDeleteLattePour(id: string) {
+    setLattePours((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      saveLocalLattePours(next);
+      return next;
+    });
+    if (isSupabaseConfigured()) {
+      deleteLattePour(id);
+    }
+  }
+
   function handleQuickAddGroceryFromPantry(name: string, quantity = '') {
     const existing = groceryItems.find(
       (g) => g.name.trim().toLowerCase() === name.trim().toLowerCase()
@@ -412,6 +495,10 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
       ? 'LARDER'
       : activeTab === 'planner'
       ? 'MEAL PLAN'
+      : activeTab === 'palate'
+      ? 'PALATE LAB'
+      : activeTab === 'latte'
+      ? 'LATTE ART'
       : favoritesOnly
       ? 'FAVORITES'
       : quickOnly
@@ -428,6 +515,16 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
       overline: 'ARCHIVAL // KITCHEN — WEEKLY PAD',
       title: 'Meal Plan & Market List',
       subtitle: 'relaxed solo planning, leftovers & a grocery pad synced to your shelves',
+    },
+    palate: {
+      overline: 'ARCHIVAL // KITCHEN — PALATE LAB',
+      title: 'Obsessions & Taste Notes',
+      subtitle: 'current food fixations, favorite ingredients & things you’re learning to love',
+    },
+    latte: {
+      overline: 'ARCHIVAL // KITCHEN — LATTE STUDIO',
+      title: 'Latte Art Studio',
+      subtitle: 'pour guides, microfoam troubleshooting & your cup-by-cup progress journal',
     },
     recipes: {
       overline: 'ARCHIVAL // KITCHEN — COOKBOOK',
@@ -451,6 +548,8 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
           recipeCount={recipes.length}
           pantryCount={pantryItems.length}
           groceryLeftCount={groceryLeftCount}
+          palateCount={palateItems.length}
+          latteCount={lattePours.length}
           cloudConnected={cloudConnected}
           onOpenImport={() => {
             setEditingRecipe(null);
@@ -481,7 +580,7 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
                 onClick={() => setActiveTab('pantry')}
               >
                 <Refrigerator size={13} />
-                <span>Fridge</span>
+                <span>Larder</span>
               </button>
               <button
                 type="button"
@@ -489,7 +588,23 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
                 onClick={() => setActiveTab('planner')}
               >
                 <CalendarDays size={13} />
-                <span>Meal Plan</span>
+                <span>Plan</span>
+              </button>
+              <button
+                type="button"
+                className={`kit-mobile-tab ${activeTab === 'palate' ? 'active' : ''}`}
+                onClick={() => setActiveTab('palate')}
+              >
+                <Heart size={13} />
+                <span>Palate</span>
+              </button>
+              <button
+                type="button"
+                className={`kit-mobile-tab ${activeTab === 'latte' ? 'active' : ''}`}
+                onClick={() => setActiveTab('latte')}
+              >
+                <Coffee size={13} />
+                <span>Latte</span>
               </button>
               <button
                 type="button"
@@ -596,7 +711,25 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
             />
           )}
 
-          {/* TAB 3: Recipe Grid */}
+          {/* TAB 3: Palate Lab */}
+          {activeTab === 'palate' && (
+            <PalateLabView
+              items={palateItems}
+              onSaveItem={handleSavePalateItem}
+              onDeleteItem={handleDeletePalateItem}
+            />
+          )}
+
+          {/* TAB 4: Latte Art Studio */}
+          {activeTab === 'latte' && (
+            <LatteArtView
+              pours={lattePours}
+              onSavePour={handleSaveLattePour}
+              onDeletePour={handleDeleteLattePour}
+            />
+          )}
+
+          {/* TAB 5: Recipe Grid */}
           {activeTab === 'recipes' &&
             (filteredRecipes.length > 0 ? (
               <div className="rec-grid">

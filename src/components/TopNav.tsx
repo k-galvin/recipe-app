@@ -1,5 +1,16 @@
 import React from 'react';
-import { BookOpen, CalendarDays, Plus, Refrigerator, Search, Settings, Sparkles, X } from 'lucide-react';
+import {
+  BookOpen,
+  CalendarDays,
+  Coffee,
+  Heart,
+  Plus,
+  Refrigerator,
+  Search,
+  Settings,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import type { KitchenTab } from '../types/kitchen';
 
 interface TopNavProps {
@@ -10,6 +21,8 @@ interface TopNavProps {
   recipeCount: number;
   pantryCount: number;
   groceryLeftCount: number;
+  palateCount: number;
+  latteCount: number;
   cloudConnected: boolean;
   onOpenImport: () => void;
   onOpenSuggestions: () => void;
@@ -24,6 +37,8 @@ export const TopNav: React.FC<TopNavProps> = ({
   recipeCount,
   pantryCount,
   groceryLeftCount,
+  palateCount,
+  latteCount,
   cloudConnected,
   onOpenImport,
   onOpenSuggestions,
@@ -46,7 +61,7 @@ export const TopNav: React.FC<TopNavProps> = ({
             onClick={() => onSelectTab('pantry')}
           >
             <Refrigerator size={13} />
-            <span>Fridge &amp; Pantry</span>
+            <span>Larder</span>
             <span className="kit-tab-count">{pantryCount}</span>
           </button>
 
@@ -59,6 +74,30 @@ export const TopNav: React.FC<TopNavProps> = ({
             <span>Meal Plan</span>
             {groceryLeftCount > 0 && (
               <span className="kit-tab-count">{groceryLeftCount}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className={`kit-nav-tab ${activeTab === 'palate' ? 'active' : ''}`}
+            onClick={() => onSelectTab('palate')}
+          >
+            <Heart size={13} />
+            <span>Palate Lab</span>
+            {palateCount > 0 && (
+              <span className="kit-tab-count">{palateCount}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className={`kit-nav-tab ${activeTab === 'latte' ? 'active' : ''}`}
+            onClick={() => onSelectTab('latte')}
+          >
+            <Coffee size={13} />
+            <span>Latte Art</span>
+            {latteCount > 0 && (
+              <span className="kit-tab-count">{latteCount}</span>
             )}
           </button>
 

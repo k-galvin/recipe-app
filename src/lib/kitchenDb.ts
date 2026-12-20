@@ -12,10 +12,18 @@ import type {
   MealTag,
   GroceryAisle,
 } from '../types/kitchen';
+import type {
+  PalateItem,
+  PalateKind,
+  LattePour,
+  LattePattern,
+} from '../types/palateAndLatte';
 
 const LS_PANTRY = 'archival_kitchen_pantry_v1';
 const LS_MEAL_PLAN = 'archival_kitchen_meal_plan_v1';
 const LS_GROCERY = 'archival_kitchen_grocery_v1';
+const LS_PALATE = 'archival_kitchen_palate_v1';
+const LS_LATTE = 'archival_kitchen_latte_v1';
 
 // ── Local Storage Helpers ───────────────────────────────────────────────────
 
@@ -311,6 +319,187 @@ export async function deleteGroceryItem(id: string): Promise<boolean> {
   const { error } = await supabase.from('kitchen_grocery_items').delete().eq('id', id);
   if (error) {
     console.warn('Grocery delete failed:', error.message);
+    return false;
+  }
+  return true;
+}
+
+// ── Palate Lab CRUD ─────────────────────────────────────────────────────────
+
+export function loadLocalPalate(): PalateItem[] {
+  try {
+    const raw = localStorage.getItem(LS_PALATE);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalPalate(items: PalateItem[]): void {
+  try {
+    localStorage.setItem(LS_PALATE, JSON.stringify(items));
+  } catch {
+    // ignore
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapPalateRow(row: Record<string, any>): PalateItem {
+  return {
+    id: String(row.id),
+    name: String(row.name || ''),
+    kind: (row.kind || 'favorite') as PalateKind,
+    status: String(row.status || 'active'),
+    gatewayIdeas: row.gateway_ideas || '',
+    notes: row.notes || '',
+    tastingLog: Array.isArray(row.tasting_log) ? row.tasting_log : [],
+    createdAt: row.created_at || new Date().toISOString(),
+    updatedAt: row.updated_at || new Date().toISOString(),
+  };
+}
+
+function toPalateRow(item: PalateItem) {
+  return {
+    id: item.id,
+    name: item.name,
+    kind: item.kind,
+    status: item.status,
+    gateway_ideas: item.gatewayIdeas || '',
+    notes: item.notes || '',
+    tasting_log: item.tastingLog || [],
+    created_at: item.createdAt,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export async function fetchPalateItems(): Promise<PalateItem[] | null> {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase
+      .from('kitchen_palate_items')
+      .select('id, name, kind, status, gateway_ideas, notes, tasting_log, created_at, updated_at')
+      .order('created_at', { ascending: false });
+    if (error) {
+      console.warn('Palate fetch failed:', error.message);
+      return null;
+    }
+    return (data || []).map(mapPalateRow);
+  } catch {
+    return null;
+  }
+}
+
+export async function upsertPalateItem(item: PalateItem): Promise<boolean> {
+  if (!supabase) return false;
+  const session = await getSupabaseSession();
+  if (!session?.user) return false;
+  const { error } = await supabase.from('kitchen_palate_items').upsert(toPalateRow(item));
+  if (error) {
+    console.warn('Palate upsert failed:', error.message);
+    return false;
+  }
+  return true;
+}
+
+export async function deletePalateItem(id: string): Promise<boolean> {
+  if (!supabase) return false;
+  const session = await getSupabaseSession();
+  if (!session?.user) return false;
+  const { error } = await supabase.from('kitchen_palate_items').delete().eq('id', id);
+  if (error) {
+    console.warn('Palate delete failed:', error.message);
+    return false;
+  }
+  return true;
+}
+
+// ── Latte Art Pour Journal CRUD ─────────────────────────────────────────────
+
+export function loadLocalLattePours(): LattePour[] {
+  try {
+    const raw = localStorage.getItem(LS_LATTE);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalLattePours(pours: LattePour[]): void {
+  try {
+    localStorage.setItem(LS_LATTE, JSON.stringify(pours));
+  } catch {
+    // ignore
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapLatteRow(row: Record<string, any>): LattePour {
+  return {
+    id: String(row.id),
+    pattern: (row.pattern || 'heart') as LattePattern,
+    milkType: row.milk_type || 'Whole Milk',
+    rating: Number(row.rating || 3),
+    imageUrl: row.image_url || null,
+    notes: row.notes || '',
+    createdAt: row.created_at || new Date().toISOString(),
+    updatedAt: row.updated_at || new Date().toISOString(),
+  };
+}
+
+function toLatteRow(pour: LattePour) {
+  const safeUrl =
+    pour.imageUrl && !pour.imageUrl.trim().startsWith('data:')
+      ? pour.imageUrl.trim()
+      : null;
+
+  return {
+    id: pour.id,
+    pattern: pour.pattern,
+    milk_type: pour.milkType || 'Whole Milk',
+    rating: pour.rating || 3,
+    image_url: safeUrl,
+    notes: pour.notes || '',
+    created_at: pour.createdAt,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export async function fetchLattePours(): Promise<LattePour[] | null> {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase
+      .from('kitchen_latte_pours')
+      .select('id, pattern, milk_type, rating, image_url, notes, created_at, updated_at')
+      .order('created_at', { ascending: false });
+    if (error) {
+      console.warn('Latte pours fetch failed:', error.message);
+      return null;
+    }
+    return (data || []).map(mapLatteRow);
+  } catch {
+    return null;
+  }
+}
+
+export async function upsertLattePour(pour: LattePour): Promise<boolean> {
+  if (!supabase) return false;
+  const session = await getSupabaseSession();
+  if (!session?.user) return false;
+  const { error } = await supabase.from('kitchen_latte_pours').upsert(toLatteRow(pour));
+  if (error) {
+    console.warn('Latte pour upsert failed:', error.message);
+    return false;
+  }
+  return true;
+}
+
+export async function deleteLattePour(id: string): Promise<boolean> {
+  if (!supabase) return false;
+  const session = await getSupabaseSession();
+  if (!session?.user) return false;
+  const { error } = await supabase.from('kitchen_latte_pours').delete().eq('id', id);
+  if (error) {
+    console.warn('Latte pour delete failed:', error.message);
     return false;
   }
   return true;
