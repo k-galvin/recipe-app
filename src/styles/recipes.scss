@@ -3758,10 +3758,16 @@
     }
   }
 
-  .kit-pour-del {
+  .kit-pour-card-actions {
     position: absolute;
     top: 8px;
     right: 8px;
+    display: flex;
+    gap: 5px;
+  }
+
+  .kit-pour-action-btn,
+  .kit-pour-del {
     width: 26px;
     height: 26px;
     background: rgba(255, 255, 255, 0.9);
@@ -3771,10 +3777,16 @@
     justify-content: center;
     color: colors.$text-medium-gray;
     cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
 
     &:hover {
-      color: colors.$error-red;
+      border-color: colors.$accent-blue;
+      color: colors.$accent-blue;
+    }
+
+    &.is-del:hover {
       border-color: colors.$error-red;
+      color: colors.$error-red;
     }
   }
 

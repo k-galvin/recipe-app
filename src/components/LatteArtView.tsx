@@ -4,6 +4,7 @@ import {
   Check,
   Coffee,
   HelpCircle,
+  Pencil,
   Plus,
   Star,
   Trash2,
@@ -35,8 +36,9 @@ export const LatteArtView: React.FC<LatteArtViewProps> = ({
   const [activeTroubleId, setActiveTroubleId] = useState<string>(LATTE_TROUBLESHOOTING[0].id);
   const [journalFilter, setJournalFilter] = useState<'all' | LattePattern>('all');
 
-  // Log Pour Modal
+  // Log / Edit Pour Modal
   const [isLogOpen, setIsLogOpen] = useState(false);
+  const [editingPour, setEditingPour] = useState<LattePour | null>(null);
   const [draftPattern, setDraftPattern] = useState<LattePattern>('heart');
   const [draftMilk, setDraftMilk] = useState('Whole Milk');
   const [draftRating, setDraftRating] = useState(3);
@@ -82,6 +84,7 @@ export const LatteArtView: React.FC<LatteArtViewProps> = ({
   }
 
   function openLogModal(pattern?: LattePattern) {
+    setEditingPour(null);
     setDraftPattern(pattern || selectedStage);
     setDraftMilk('Whole Milk');
     setDraftRating(3);
@@ -91,19 +94,31 @@ export const LatteArtView: React.FC<LatteArtViewProps> = ({
     setIsLogOpen(true);
   }
 
+  function openEditModal(pour: LattePour) {
+    setEditingPour(pour);
+    setDraftPattern(pour.pattern);
+    setDraftMilk(pour.milkType || 'Whole Milk');
+    setDraftRating(pour.rating || 3);
+    setDraftNotes(pour.notes || '');
+    setDraftImageUrl(pour.imageUrl || null);
+    setUploadError(null);
+    setIsLogOpen(true);
+  }
+
   function handleSavePour(e: React.FormEvent) {
     e.preventDefault();
     const now = new Date().toISOString();
     onSavePour({
-      id: `pour-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: editingPour?.id || `pour-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       pattern: draftPattern,
       milkType: draftMilk,
       rating: draftRating,
       imageUrl: draftImageUrl,
       notes: draftNotes.trim(),
-      createdAt: now,
+      createdAt: editingPour?.createdAt || now,
       updatedAt: now,
     });
+    setEditingPour(null);
     setIsLogOpen(false);
   }
 
@@ -278,14 +293,26 @@ export const LatteArtView: React.FC<LatteArtViewProps> = ({
                         />
                       </div>
                     )}
-                    <button
-                      type="button"
-                      className="kit-pour-del"
-                      onClick={() => onDeletePour(pour.id)}
-                      aria-label="Delete pour"
-                    >
-                      <Trash2 size={12} />
-                    </button>
+                    <div className="kit-pour-card-actions">
+                      <button
+                        type="button"
+                        className="kit-pour-action-btn"
+                        onClick={() => openEditModal(pour)}
+                        aria-label="Edit pour"
+                        title="Edit pour"
+                      >
+                        <Pencil size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="kit-pour-action-btn is-del"
+                        onClick={() => onDeletePour(pour.id)}
+                        aria-label="Delete pour"
+                        title="Delete pour"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="kit-pour-card-body">
@@ -360,7 +387,7 @@ export const LatteArtView: React.FC<LatteArtViewProps> = ({
               <div>
                 <span className="rec-overline rec-accent">POUR JOURNAL</span>
                 <h3 style={{ margin: '0.15rem 0 0', fontSize: '1.1rem', fontWeight: 800 }}>
-                  Log a Pour
+                  {editingPour ? 'Edit Pour' : 'Log a Pour'}
                 </h3>
               </div>
               <button
