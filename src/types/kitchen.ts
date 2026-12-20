@@ -33,7 +33,22 @@ export type PantrySprite =
   | 'tea_tin'
   | 'tinned'
   | 'honey'
-  | 'chocolate';
+  | 'chocolate'
+  | 'oats'
+  | 'skyr'
+  | 'cinnamon'
+  | 'garlic'
+  | 'peanut_butter'
+  | 'starter'
+  | 'granola'
+  | 'brown_sugar'
+  | 'rye_flour'
+  | 'salt'
+  | 'pepper'
+  | 'matcha'
+  | 'chai'
+  | 'cereal'
+  | 'coffee_beans';
 
 export interface PantryItem {
   id: string;
@@ -84,23 +99,41 @@ export interface SpriteOption {
 }
 
 export const PANTRY_SPRITES: SpriteOption[] = [
+  // Fridge staples
   { key: 'milk', label: 'Milk / Oat', imageUrl: '/kitchen/items/milk.png' },
   { key: 'eggs', label: 'Eggs', imageUrl: '/kitchen/items/eggs.png' },
   { key: 'butter', label: 'Butter', imageUrl: '/kitchen/items/butter.png' },
+  { key: 'skyr', label: 'Vanilla Skyr', imageUrl: '/kitchen/items/skyr.png' },
+  { key: 'cheese', label: 'Cheese & Yogurt', imageUrl: '/kitchen/items/cheese.png' },
+  { key: 'starter', label: 'Sourdough Starter', imageUrl: '/kitchen/items/starter.png' },
   { key: 'greens', label: 'Greens & Herbs', imageUrl: '/kitchen/items/greens.png' },
   { key: 'citrus', label: 'Citrus & Avocado', imageUrl: '/kitchen/items/citrus.png' },
   { key: 'berries', label: 'Berries & Fruit', imageUrl: '/kitchen/items/berries.png' },
+  { key: 'garlic', label: 'Garlic', imageUrl: '/kitchen/items/garlic.png' },
   { key: 'condiment', label: 'Sauce / Chili Crisp', imageUrl: '/kitchen/items/condiment.png' },
-  { key: 'cheese', label: 'Cheese & Yogurt', imageUrl: '/kitchen/items/cheese.png' },
-  { key: 'drink', label: 'Cold Drink / Matcha', imageUrl: '/kitchen/items/drink.png' },
+  { key: 'drink', label: 'Cold Drink', imageUrl: '/kitchen/items/drink.png' },
+  // Cupboard & baking staples
   { key: 'bread', label: 'Bread & Bakery', imageUrl: '/kitchen/items/bread.png' },
-  { key: 'olive_oil', label: 'Oils & Vinegar', imageUrl: '/kitchen/items/olive_oil.png' },
+  { key: 'oats', label: 'Old Fashioned Oats', imageUrl: '/kitchen/items/oats.png' },
+  { key: 'granola', label: 'Granola', imageUrl: '/kitchen/items/granola.png' },
+  { key: 'cereal', label: 'Cereal', imageUrl: '/kitchen/items/cereal.png' },
   { key: 'pasta', label: 'Pasta & Grains', imageUrl: '/kitchen/items/pasta.png' },
-  { key: 'spice', label: 'Spices & Salt', imageUrl: '/kitchen/items/spice.png' },
-  { key: 'flour', label: 'Flour & Baking', imageUrl: '/kitchen/items/flour.png' },
-  { key: 'tea_tin', label: 'Tea & Coffee', imageUrl: '/kitchen/items/tea_tin.png' },
-  { key: 'tinned', label: 'Tinned & Canned', imageUrl: '/kitchen/items/tinned.png' },
+  { key: 'flour', label: 'Flour', imageUrl: '/kitchen/items/flour.png' },
+  { key: 'rye_flour', label: 'Rye Flour', imageUrl: '/kitchen/items/rye_flour.png' },
+  { key: 'brown_sugar', label: 'Brown Sugar', imageUrl: '/kitchen/items/brown_sugar.png' },
+  { key: 'salt', label: 'Sea Salt', imageUrl: '/kitchen/items/salt.png' },
+  { key: 'pepper', label: 'Black Pepper', imageUrl: '/kitchen/items/pepper.png' },
+  { key: 'cinnamon', label: 'Cinnamon', imageUrl: '/kitchen/items/cinnamon.png' },
+  { key: 'spice', label: 'Spices & Cardamom', imageUrl: '/kitchen/items/spice.png' },
+  { key: 'peanut_butter', label: 'Peanut Butter', imageUrl: '/kitchen/items/peanut_butter.png' },
   { key: 'honey', label: 'Honey & Jam', imageUrl: '/kitchen/items/honey.png' },
+  { key: 'olive_oil', label: 'Oils & Vinegar', imageUrl: '/kitchen/items/olive_oil.png' },
+  { key: 'tinned', label: 'Tinned & Canned', imageUrl: '/kitchen/items/tinned.png' },
+  // Coffee, tea & treats
+  { key: 'matcha', label: "Rocky's Matcha", imageUrl: '/kitchen/items/matcha.png' },
+  { key: 'chai', label: 'Dishoom Chai', imageUrl: '/kitchen/items/chai.png' },
+  { key: 'coffee_beans', label: 'Coffee Beans', imageUrl: '/kitchen/items/coffee_beans.png' },
+  { key: 'tea_tin', label: 'Loose-Leaf Tea', imageUrl: '/kitchen/items/tea_tin.png' },
   { key: 'chocolate', label: 'Treats & Snacks', imageUrl: '/kitchen/items/chocolate.png' },
 ];
 
@@ -166,11 +199,62 @@ export function inferPantryDefaults(name: string): {
   sprite: PantrySprite;
   aisle: GroceryAisle;
 } {
-  const n = name.toLowerCase();
+  const n = name.toLowerCase().trim();
 
-  if (/(milk|oat milk|almond milk|cream|half and half|kefir)/.test(n)) {
+  // ── Exact / high-priority kitchen staples first ──────────────────────────
+  if (/(oat milk|almond milk|soy milk|whole milk|milk|cream|half and half|kefir)/.test(n)) {
     return { location: 'fridge', shelf: 'dairy', sprite: 'milk', aisle: 'dairy' };
   }
+  if (/(skyr|icelandic yogurt|siggi)/.test(n)) {
+    return { location: 'fridge', shelf: 'dairy', sprite: 'skyr', aisle: 'dairy' };
+  }
+  if (/(starter|levain|mother)/.test(n)) {
+    return { location: 'fridge', shelf: 'condiments', sprite: 'starter', aisle: 'bakery' };
+  }
+  if (/(peanut butter|\bpb\b|almond butter|cashew butter|nut butter|sunbutter)/.test(n)) {
+    return { location: 'cupboard', shelf: 'jars', sprite: 'peanut_butter', aisle: 'pantry' };
+  }
+  if (/(garlic)/.test(n)) {
+    return { location: 'fridge', shelf: 'produce', sprite: 'garlic', aisle: 'produce' };
+  }
+  if (/(cinnamon)/.test(n)) {
+    return { location: 'cupboard', shelf: 'baking', sprite: 'cinnamon', aisle: 'pantry' };
+  }
+  if (/(rye flour|dark rye|whole wheat flour|spelt flour|buckwheat flour)/.test(n)) {
+    return { location: 'cupboard', shelf: 'baking', sprite: 'rye_flour', aisle: 'pantry' };
+  }
+  if (/(brown sugar|muscovado|demerara|dark sugar|light brown)/.test(n)) {
+    return { location: 'cupboard', shelf: 'baking', sprite: 'brown_sugar', aisle: 'pantry' };
+  }
+  if (/(granola)/.test(n)) {
+    return { location: 'cupboard', shelf: 'grains', sprite: 'granola', aisle: 'pantry' };
+  }
+  if (/(old fashioned oat|rolled oat|steel cut oat|\boats\b|oatmeal)/.test(n)) {
+    return { location: 'cupboard', shelf: 'grains', sprite: 'oats', aisle: 'pantry' };
+  }
+  if (/(cereal|cornflakes|cheerios|bran flakes|muesli)/.test(n)) {
+    return { location: 'cupboard', shelf: 'grains', sprite: 'cereal', aisle: 'pantry' };
+  }
+  if (/(iced matcha|cold brew|juice|kombucha|sparkling|soda|coconut water|broth|stock)/.test(n)) {
+    return { location: 'fridge', shelf: 'drinks', sprite: 'drink', aisle: 'drinks' };
+  }
+  if (/(matcha|rocky)/.test(n)) {
+    return { location: 'cupboard', shelf: 'snacks', sprite: 'matcha', aisle: 'drinks' };
+  }
+  if (/(chai|dishoom)/.test(n)) {
+    return { location: 'cupboard', shelf: 'snacks', sprite: 'chai', aisle: 'drinks' };
+  }
+  if (/(coffee|espresso)/.test(n)) {
+    return { location: 'cupboard', shelf: 'snacks', sprite: 'coffee_beans', aisle: 'drinks' };
+  }
+  if (/(salt|maldon|fleur de sel)/.test(n)) {
+    return { location: 'cupboard', shelf: 'baking', sprite: 'salt', aisle: 'pantry' };
+  }
+  if (/^(black |white |cracked |ground |whole )?pepper(corn|corns)?$/.test(n) || /\b(black pepper|peppercorn|peppercorns|cracked pepper|ground pepper)\b/.test(n)) {
+    return { location: 'cupboard', shelf: 'baking', sprite: 'pepper', aisle: 'pantry' };
+  }
+
+  // ── General pantry & fridge categories ───────────────────────────────────
   if (/(egg)/.test(n)) {
     return { location: 'fridge', shelf: 'dairy', sprite: 'eggs', aisle: 'dairy' };
   }
@@ -186,14 +270,11 @@ export function inferPantryDefaults(name: string): {
   if (/(lemon|lime|orange|citrus|grapefruit|avocado|yuzu|mandarin|tangerine)/.test(n)) {
     return { location: 'fridge', shelf: 'produce', sprite: 'citrus', aisle: 'produce' };
   }
-  if (/(kale|spinach|arugula|lettuce|herb|basil|cilantro|parsley|dill|mint|chive|scallion|broccol|cucumber|carrot|tomato|onion|garlic|ginger|mushroom|pepper|zucchini|asparagus|celery|cabbage|radish|greens)/.test(n)) {
+  if (/(kale|spinach|arugula|lettuce|herb|basil|cilantro|parsley|dill|mint|chive|scallion|broccol|cucumber|carrot|tomato|onion|ginger|mushroom|bell pepper|jalapeno|chili pepper|zucchini|asparagus|celery|cabbage|radish|greens)/.test(n)) {
     return { location: 'fridge', shelf: 'produce', sprite: 'greens', aisle: 'produce' };
   }
   if (/(chili crisp|salsa|pesto|miso|mustard|mayo|tahini|hot sauce|soy sauce|tamari|harissa|kimchi|pickle|caper|olives|dressing|sauce|hummus)/.test(n)) {
     return { location: 'fridge', shelf: 'condiments', sprite: 'condiment', aisle: 'pantry' };
-  }
-  if (/(iced|juice|kombucha|sparkling|soda|cold brew|coconut water|broth|stock)/.test(n)) {
-    return { location: 'fridge', shelf: 'drinks', sprite: 'drink', aisle: 'drinks' };
   }
   if (/(bread|sourdough|baguette|croissant|bun|bagel|tortilla|pita|rye|rugbrod|english muffin)/.test(n)) {
     return { location: 'cupboard', shelf: 'grains', sprite: 'bread', aisle: 'bakery' };
@@ -201,22 +282,22 @@ export function inferPantryDefaults(name: string): {
   if (/(olive oil|oil|vinegar|balsamic|sesame oil)/.test(n)) {
     return { location: 'cupboard', shelf: 'jars', sprite: 'olive_oil', aisle: 'pantry' };
   }
-  if (/(pasta|spaghetti|rigatoni|orzo|rice|quinoa|oat|farro|noodle|couscous|lentil|granola|cereal)/.test(n)) {
+  if (/(pasta|spaghetti|rigatoni|orzo|rice|quinoa|farro|noodle|couscous|lentil)/.test(n)) {
     return { location: 'cupboard', shelf: 'grains', sprite: 'pasta', aisle: 'pantry' };
   }
   if (/(flour|sugar|baking|yeast|cocoa|cornstarch|almond meal|panko|breadcrumb)/.test(n)) {
     return { location: 'cupboard', shelf: 'baking', sprite: 'flour', aisle: 'pantry' };
   }
-  if (/(salt|pepper|cardamom|cinnamon|cumin|paprika|oregano|thyme|turmeric|vanilla|nutmeg|spice|sesame|za'atar|furikake|flake)/.test(n)) {
+  if (/(cardamom|cumin|paprika|oregano|thyme|turmeric|vanilla|nutmeg|spice|sesame|za'atar|furikake|flake)/.test(n)) {
     return { location: 'cupboard', shelf: 'baking', sprite: 'spice', aisle: 'pantry' };
   }
-  if (/(matcha|tea|coffee|espresso|chai|earl grey)/.test(n)) {
+  if (/(tea|earl grey|oolong|sencha|chamomile|peppermint)/.test(n)) {
     return { location: 'cupboard', shelf: 'snacks', sprite: 'tea_tin', aisle: 'drinks' };
   }
   if (/(can |canned|tinned|chickpea|bean|tuna|sardine|anchov|coconut milk|crushed tomato|san marzano)/.test(n)) {
     return { location: 'cupboard', shelf: 'jars', sprite: 'tinned', aisle: 'pantry' };
   }
-  if (/(honey|maple|jam|marmalade|peanut butter|almond butter|nut butter|syrup)/.test(n)) {
+  if (/(honey|maple|jam|marmalade|syrup)/.test(n)) {
     return { location: 'cupboard', shelf: 'jars', sprite: 'honey', aisle: 'pantry' };
   }
   if (/(chocolate|cookie|cracker|chip|nut|almond|walnut|pistachio|date|snack|popcorn|candy)/.test(n)) {
@@ -258,8 +339,8 @@ export const STARTER_PANTRY_ITEMS: Omit<PantryItem, 'id' | 'createdAt' | 'update
   { name: 'Sourdough Loaf', location: 'cupboard', shelf: 'grains', sprite: 'bread', quantity: '½ loaf', freshness: 'use_soon', notes: 'slice & toast' },
   { name: 'Rigatoni Pasta', location: 'cupboard', shelf: 'grains', sprite: 'pasta', quantity: '1 box', freshness: 'fresh', notes: '' },
   { name: 'Extra Virgin Olive Oil', location: 'cupboard', shelf: 'jars', sprite: 'olive_oil', quantity: '1 bottle', freshness: 'fresh', notes: '' },
-  { name: 'Flaky Salt & Cardamom', location: 'cupboard', shelf: 'baking', sprite: 'spice', quantity: 'stocked', freshness: 'fresh', notes: '' },
-  { name: 'Ceremonial Matcha', location: 'cupboard', shelf: 'snacks', sprite: 'tea_tin', quantity: '1 tin', freshness: 'low', notes: 'reorder soon' },
+  { name: 'Flaky Salt', location: 'cupboard', shelf: 'baking', sprite: 'salt', quantity: 'stocked', freshness: 'fresh', notes: '' },
+  { name: "Rocky's Matcha", location: 'cupboard', shelf: 'snacks', sprite: 'matcha', quantity: '1 tin', freshness: 'low', notes: 'reorder soon' },
   { name: 'Wildflower Honey', location: 'cupboard', shelf: 'jars', sprite: 'honey', quantity: '1 jar', freshness: 'fresh', notes: '' },
   { name: 'Dark Chocolate', location: 'cupboard', shelf: 'snacks', sprite: 'chocolate', quantity: '1 bar', freshness: 'fresh', notes: 'evening treat' },
 ];
