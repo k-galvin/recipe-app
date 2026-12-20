@@ -48,7 +48,8 @@ export type PantrySprite =
   | 'matcha'
   | 'chai'
   | 'cereal'
-  | 'coffee_beans';
+  | 'coffee_beans'
+  | 'comte';
 
 export interface PantryItem {
   id: string;
@@ -104,6 +105,7 @@ export const PANTRY_SPRITES: SpriteOption[] = [
   { key: 'eggs', label: 'Eggs', imageUrl: '/kitchen/items/eggs.png' },
   { key: 'butter', label: 'Butter', imageUrl: '/kitchen/items/butter.png' },
   { key: 'skyr', label: 'Vanilla Skyr', imageUrl: '/kitchen/items/skyr.png' },
+  { key: 'comte', label: 'Comté Cheese', imageUrl: '/kitchen/items/comte.png' },
   { key: 'cheese', label: 'Cheese & Yogurt', imageUrl: '/kitchen/items/cheese.png' },
   { key: 'starter', label: 'Sourdough Starter', imageUrl: '/kitchen/items/starter.png' },
   { key: 'greens', label: 'Greens & Herbs', imageUrl: '/kitchen/items/greens.png' },
@@ -207,6 +209,9 @@ export function inferPantryDefaults(name: string): {
   }
   if (/(skyr|icelandic yogurt|siggi)/.test(n)) {
     return { location: 'fridge', shelf: 'dairy', sprite: 'skyr', aisle: 'dairy' };
+  }
+  if (/(comt[eé]|gruy[eè]re)/.test(n)) {
+    return { location: 'fridge', shelf: 'dairy', sprite: 'comte', aisle: 'dairy' };
   }
   if (/(starter|levain|mother)/.test(n)) {
     return { location: 'fridge', shelf: 'condiments', sprite: 'starter', aisle: 'bakery' };
