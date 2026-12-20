@@ -1893,7 +1893,7 @@
 
     @media (max-width: 900px) {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(6, 1fr);
     }
   }
 
@@ -3895,6 +3895,251 @@
       height: 72px;
       object-fit: cover;
       border: 1px solid colors.$hairline-strong;
+    }
+  }
+
+  // ===========================================================================
+  // FIELD GUIDE RESTAURANT DISH LOG
+  // ===========================================================================
+  .kit-dishes-view {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .kit-dishes-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .kit-dish-search-wrap {
+    position: relative;
+    flex: 1 1 260px;
+
+    .rec-search-icon {
+      position: absolute;
+      left: 0.7rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: colors.$text-light-gray;
+      pointer-events: none;
+    }
+  }
+
+  .kit-spot-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 1.35rem;
+  }
+
+  .kit-spot-card {
+    border: 1px solid colors.$hairline-strong;
+    background: colors.$white;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .kit-spot-card-head {
+    padding: 1rem 1.2rem;
+    border-bottom: 1px solid colors.$hairline;
+    background: #faf9f6;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .kit-spot-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+  }
+
+  .kit-spot-name {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.015em;
+  }
+
+  .kit-fg-badge {
+    padding: 0.12rem 0.38rem;
+    background: rgba(colors.$accent-blue, 0.08);
+    color: colors.$accent-blue;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+  }
+
+  .kit-spot-loc {
+    margin-top: 0.25rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-family: "Instrument Serif", Georgia, serif;
+    font-style: italic;
+    font-size: 0.94rem;
+    color: colors.$text-medium-gray;
+  }
+
+  .kit-spot-dishes-grid {
+    padding: 1rem 1.2rem 1.15rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 0.9rem;
+  }
+
+  .kit-dish-item {
+    border: 1px solid colors.$hairline;
+    background: colors.$gray;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .kit-dish-thumb {
+    aspect-ratio: 16 / 10;
+    background: #f1efe9;
+    overflow: hidden;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .kit-dish-body {
+    padding: 0.85rem 0.95rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    flex: 1;
+  }
+
+  .kit-dish-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .kit-dish-course {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: colors.$text-light-gray;
+  }
+
+  .kit-reorder-stamp {
+    padding: 0.1rem 0.36rem;
+    background: colors.$accent-blue;
+    color: colors.$white;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 7.5px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+  }
+
+  .kit-dish-name {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: colors.$text-black;
+    line-height: 1.25;
+  }
+
+  .kit-dish-notes {
+    margin: 0.1rem 0 0;
+    font-family: "Instrument Serif", Georgia, serif;
+    font-style: italic;
+    font-size: 0.94rem;
+    color: colors.$text-medium-gray;
+    line-height: 1.45;
+  }
+
+  .kit-recreate-btn {
+    margin-top: auto;
+    padding-top: 0.45rem;
+    align-self: flex-start;
+    background: none;
+    border: none;
+    padding-left: 0;
+    padding-right: 0;
+    color: colors.$accent-blue;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  // Spot Autocomplete Dropdown
+  .kit-spot-autocomplete {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 30;
+    background: colors.$white;
+    border: 1px solid rgba(0, 0, 0, 0.16);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.12);
+    max-height: 220px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .kit-spot-ac-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 0.75rem;
+    background: colors.$white;
+    border: none;
+    border-bottom: 1px solid colors.$hairline;
+    text-align: left;
+    cursor: pointer;
+
+    &:last-child {
+      border-bottom: none;
+    }
+
+    &:hover {
+      background: rgba(colors.$accent-blue, 0.04);
+    }
+
+    div {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+
+      strong {
+        font-size: 12.5px;
+        color: colors.$text-black;
+      }
+
+      span {
+        font-family: "Instrument Serif", Georgia, serif;
+        font-style: italic;
+        font-size: 0.85rem;
+        color: colors.$text-medium-gray;
+      }
     }
   }
 }

@@ -1,4 +1,4 @@
-export type KitchenTab = 'pantry' | 'planner' | 'palate' | 'latte' | 'recipes';
+export type KitchenTab = 'pantry' | 'planner' | 'palate' | 'latte' | 'dishes' | 'recipes';
 
 export type PantryLocation = 'fridge' | 'cupboard' | 'freezer';
 

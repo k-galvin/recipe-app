@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { BookOpen, CalendarDays, Clock, Coffee, Heart, Plus, Refrigerator, Search } from 'lucide-react';
+import { BookOpen, CalendarDays, Clock, Coffee, Heart, Plus, Refrigerator, Search, Utensils } from 'lucide-react';
 import type { Recipe } from './types/recipe';
 import {
   getMondayIso,
@@ -10,6 +10,7 @@ import {
   type PantryItem,
 } from './types/kitchen';
 import type { LattePour, PalateItem } from './types/palateAndLatte';
+import type { FieldGuideSpotSummary, RestaurantDish } from './types/dishLog';
 import { getStoredRecipes, saveRecipes } from './lib/storage';
 import {
   isSupabaseConfigured,
@@ -47,6 +48,12 @@ import {
   fetchLattePours,
   upsertLattePour,
   deleteLattePour,
+  loadLocalDishes,
+  saveLocalDishes,
+  fetchRestaurantDishes,
+  upsertRestaurantDish,
+  deleteRestaurantDish,
+  fetchFieldGuideFoodSpots,
 } from './lib/kitchenDb';
 import { Spine } from './components/Spine';
 import { TopNav } from './components/TopNav';
@@ -60,6 +67,7 @@ import { PantryView } from './components/PantryView';
 import { MealPlanView } from './components/MealPlanView';
 import { PalateLabView } from './components/PalateLabView';
 import { LatteArtView } from './components/LatteArtView';
+import { DishLogView } from './components/DishLogView';
 import './styles/recipes.scss';
 
 const CORE_CATEGORIES = ['All', 'Morning', 'Bread', 'Pastry', 'Sweets', 'Savory'];
@@ -78,6 +86,8 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
   const [groceryItems, setGroceryItems] = useState<GroceryItem[]>([]);
   const [palateItems, setPalateItems] = useState<PalateItem[]>([]);
   const [lattePours, setLattePours] = useState<LattePour[]>([]);
+  const [dishes, setDishes] = useState<RestaurantDish[]>([]);
+  const [fieldGuideSpots, setFieldGuideSpots] = useState<FieldGuideSpotSummary[]>([]);
   const [weekOffset, setWeekOffset] = useState(0);
 
   // Recipe filters
@@ -117,6 +127,9 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
     const cachedLatte = loadLocalLattePours();
     if (cachedLatte.length > 0) setLattePours(cachedLatte);
 
+    const cachedDishes = loadLocalDishes();
+    if (cachedDishes.length > 0) setDishes(cachedDishes);
+
     if (isSupabaseConfigured()) {
       fetchSupabaseRecipes().then((remote) => {
         if (remote !== null) {
@@ -151,6 +164,17 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
           setLattePours(remote);
           saveLocalLattePours(remote);
         }
+      });
+
+      fetchRestaurantDishes().then((remote) => {
+        if (remote !== null) {
+          setDishes(remote);
+          saveLocalDishes(remote);
+        }
+      });
+
+      fetchFieldGuideFoodSpots().then((spots) => {
+        setFieldGuideSpots(spots);
       });
 
       getSupabaseSession().then((s) => setCloudConnected(!!s?.user));
@@ -364,6 +388,48 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
     }
   }
 
+  // ── Dish Log Handlers ──────────────────────────────────────────────────────
+  function handleSaveDish(dish: RestaurantDish) {
+    setDishes((prev) => {
+      const exists = prev.some((d) => d.id === dish.id);
+      const next = exists ? prev.map((d) => (d.id === dish.id ? dish : d)) : [dish, ...prev];
+      saveLocalDishes(next);
+      return next;
+    });
+    if (isSupabaseConfigured()) {
+      upsertRestaurantDish(dish);
+    }
+  }
+
+  function handleDeleteDish(id: string) {
+    setDishes((prev) => {
+      const next = prev.filter((d) => d.id !== id);
+      saveLocalDishes(next);
+      return next;
+    });
+    if (isSupabaseConfigured()) {
+      deleteRestaurantDish(id);
+    }
+  }
+
+  function handleRecreateDishAsRecipe(dish: RestaurantDish) {
+    const draft: Recipe = {
+      id: `rec-${Date.now()}`,
+      title: `${dish.spotName}-Style ${dish.dishName}`,
+      summary: dish.notes || `Inspired by ${dish.dishName} at ${dish.spotName}.`,
+      source: dish.city ? `${dish.spotName} (${dish.city})` : dish.spotName,
+      servings: 1,
+      tags: dish.course === 'pastry' ? ['Pastry'] : dish.course === 'dessert' ? ['Sweets'] : ['Savory'],
+      imageUrl: dish.imageUrl || undefined,
+      ingredients: [],
+      instructions: [],
+      notes: dish.notes || '',
+      createdAt: new Date().toISOString(),
+    };
+    setEditingRecipe(draft);
+    setIsImportOpen(true);
+  }
+
   function handleQuickAddGroceryFromPantry(name: string, quantity = '') {
     const existing = groceryItems.find(
       (g) => g.name.trim().toLowerCase() === name.trim().toLowerCase()
@@ -499,6 +565,8 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
       ? 'PALATE LAB'
       : activeTab === 'latte'
       ? 'LATTE ART'
+      : activeTab === 'dishes'
+      ? 'DISH LOG'
       : favoritesOnly
       ? 'FAVORITES'
       : quickOnly
@@ -526,6 +594,11 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
       title: 'Latte Art Studio',
       subtitle: 'pour guides, microfoam troubleshooting & your cup-by-cup progress journal',
     },
+    dishes: {
+      overline: 'ARCHIVAL // KITCHEN — FIELD GUIDE DINING',
+      title: 'Restaurant Dish Log',
+      subtitle: 'favorite orders, pastries & drinks across your Field Guide spots',
+    },
     recipes: {
       overline: 'ARCHIVAL // KITCHEN — COOKBOOK',
       title: 'Culinary Index',
@@ -550,6 +623,7 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
           groceryLeftCount={groceryLeftCount}
           palateCount={palateItems.length}
           latteCount={lattePours.length}
+          dishCount={dishes.length}
           cloudConnected={cloudConnected}
           onOpenImport={() => {
             setEditingRecipe(null);
@@ -605,6 +679,14 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
               >
                 <Coffee size={13} />
                 <span>Latte</span>
+              </button>
+              <button
+                type="button"
+                className={`kit-mobile-tab ${activeTab === 'dishes' ? 'active' : ''}`}
+                onClick={() => setActiveTab('dishes')}
+              >
+                <Utensils size={13} />
+                <span>Dishes</span>
               </button>
               <button
                 type="button"
@@ -729,7 +811,18 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
             />
           )}
 
-          {/* TAB 5: Recipe Grid */}
+          {/* TAB 5: Field Guide Restaurant Dish Log */}
+          {activeTab === 'dishes' && (
+            <DishLogView
+              dishes={dishes}
+              fieldGuideSpots={fieldGuideSpots}
+              onSaveDish={handleSaveDish}
+              onDeleteDish={handleDeleteDish}
+              onRecreateAsRecipe={handleRecreateDishAsRecipe}
+            />
+          )}
+
+          {/* TAB 6: Recipe Grid */}
           {activeTab === 'recipes' &&
             (filteredRecipes.length > 0 ? (
               <div className="rec-grid">

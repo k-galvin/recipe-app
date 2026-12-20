@@ -9,6 +9,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  Utensils,
   X,
 } from 'lucide-react';
 import type { KitchenTab } from '../types/kitchen';
@@ -23,6 +24,7 @@ interface TopNavProps {
   groceryLeftCount: number;
   palateCount: number;
   latteCount: number;
+  dishCount: number;
   cloudConnected: boolean;
   onOpenImport: () => void;
   onOpenSuggestions: () => void;
@@ -39,6 +41,7 @@ export const TopNav: React.FC<TopNavProps> = ({
   groceryLeftCount,
   palateCount,
   latteCount,
+  dishCount,
   cloudConnected,
   onOpenImport,
   onOpenSuggestions,
@@ -98,6 +101,18 @@ export const TopNav: React.FC<TopNavProps> = ({
             <span>Latte Art</span>
             {latteCount > 0 && (
               <span className="kit-tab-count">{latteCount}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className={`kit-nav-tab ${activeTab === 'dishes' ? 'active' : ''}`}
+            onClick={() => onSelectTab('dishes')}
+          >
+            <Utensils size={13} />
+            <span>Dish Log</span>
+            {dishCount > 0 && (
+              <span className="kit-tab-count">{dishCount}</span>
             )}
           </button>
 
