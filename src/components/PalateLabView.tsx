@@ -4,6 +4,7 @@ import {
   Check,
   Flame,
   Heart,
+  Pencil,
   Plus,
   RefreshCw,
   Sparkles,
@@ -42,10 +43,12 @@ export const PalateLabView: React.FC<PalateLabViewProps> = ({
   const [suggestionSeed, setSuggestionSeed] = useState(0);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
-  // Learning-to-love tasting log inline state
+  // Learning-to-love tasting log & gateway edit inline state
   const [loggingItemId, setLoggingItemId] = useState<string | null>(null);
   const [tryNote, setTryNote] = useState('');
   const [tryVibe, setTryVibe] = useState<TastingNote['vibe']>('okay');
+  const [editingGatewayId, setEditingGatewayId] = useState<string | null>(null);
+  const [gatewayDraft, setGatewayDraft] = useState('');
 
   const activeObsessions = useMemo(
     () => items.filter((i) => i.kind === 'obsession' && i.status !== 'past'),
@@ -460,13 +463,62 @@ export const PalateLabView: React.FC<PalateLabViewProps> = ({
                     ))}
                   </div>
 
-                  {/* Gateway Prep Idea */}
-                  {item.gatewayIdeas && (
-                    <div className="kit-gateway-box">
+                  {/* Gateway Prep Idea (Editable) */}
+                  <div className="kit-gateway-box">
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
                       <span className="rec-overline">GATEWAY WAY TO TRY IT</span>
-                      <p>{item.gatewayIdeas}</p>
+                      {editingGatewayId !== item.id && (
+                        <button
+                          type="button"
+                          className="kit-mini-btn"
+                          onClick={() => {
+                            setEditingGatewayId(item.id);
+                            setGatewayDraft(item.gatewayIdeas || '');
+                          }}
+                          title="Edit gateway idea"
+                        >
+                          <Pencil size={10} />
+                        </button>
+                      )}
                     </div>
-                  )}
+                    {editingGatewayId === item.id ? (
+                      <form
+                        style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', marginTop: '0.35rem' }}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          onSaveItem({
+                            ...item,
+                            gatewayIdeas: gatewayDraft.trim(),
+                            updatedAt: new Date().toISOString(),
+                          });
+                          setEditingGatewayId(null);
+                        }}
+                      >
+                        <input
+                          type="text"
+                          className="rec-input"
+                          value={gatewayDraft}
+                          onChange={(e) => setGatewayDraft(e.target.value)}
+                          placeholder="Write your own gateway prep idea..."
+                          autoFocus
+                        />
+                        <div style={{ display: 'flex', gap: '0.35rem', justifyContent: 'flex-end' }}>
+                          <button
+                            type="button"
+                            className="rec-btn-ghost"
+                            onClick={() => setEditingGatewayId(null)}
+                          >
+                            Cancel
+                          </button>
+                          <button type="submit" className="rec-btn-primary">
+                            Save
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <p>{item.gatewayIdeas || 'Click the pencil to jot down a gateway way to try it.'}</p>
+                    )}
+                  </div>
 
                   {/* Tasting Log & + Log a Try */}
                   <div className="kit-tasting-area">

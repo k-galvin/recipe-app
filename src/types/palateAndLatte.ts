@@ -30,16 +30,25 @@ export const LEARNING_STAGES: { key: LearningStage; label: string; short: string
 ];
 
 export const GATEWAY_SUGGESTIONS: Record<string, string> = {
+  'raw tomatoes': 'Try peak-summer Sungold cherry tomatoes halved with flaky salt, olive oil, and basil — or finely diced in bright pico de gallo (way sweeter and firmer than watery supermarket slices).',
+  tomatoes: 'Slow-roast cherry tomatoes in olive oil with garlic & flaky salt until jammy on sourdough, or try sweet Sungold tomatoes raw with salt.',
+  peas: 'Skip mushy peas — start with crisp sugar snap peas raw or quickly sautéed in butter with lemon & mint, or smash sweet petite peas with ricotta and flaky salt on toast.',
   olives: 'Try buttery mild Castelvetrano olives first, or finely chopped in warm pasta with lemon & herbs.',
   mushrooms: 'Roast thinly sliced cremini or maitake until deeply browned & crispy with butter, garlic & thyme (no spongy texture!).',
   cilantro: 'Start with a tiny scatter paired with bright lime juice and crunchy tacos or avocado.',
-  tomatoes: 'Slow-roast cherry tomatoes in olive oil with garlic & flaky salt until jammy on sourdough.',
   'blue cheese': 'Try a mild creamy gorgonzola dolce melted over warm figs or pears with honey.',
+  'goat cheese': 'Whip with honey and lemon zest on warm sourdough, or crumble lightly over roasted fruit.',
+  'cottage cheese': 'Blend smooth with berries, honey, and cinnamon — or spoon onto toast with flaky salt & chili crisp.',
   anchovies: 'Melt 1 fillet into warm olive oil with garlic for pasta — pure savory umami, zero fishiness.',
   beets: 'Roast golden beets until sweet and pair with whipped ricotta, citrus, and pistachios.',
   eggplant: 'Char until smoky (like baba ganoush) or roast cubes until caramelized and crisp.',
-  celery: 'Shave paper-thin into a bright lemony salad with shaved parmesan and walnuts.',
-  'bell peppers': 'Roast red bell peppers until sweet and blistered, or try mini sweet peppers raw.',
+  celery: 'Shave paper-thin into a bright lemony salad with shaved Parmigiano and walnuts.',
+  'bell peppers': 'Roast red bell peppers until sweet and blistered, or try crisp mini sweet peppers raw.',
+  broccoli: 'Roast florets at high heat (425°F) with olive oil until the edges get nutty and crispy, then finish with lemon & Parmigiano.',
+  'brussels sprouts': 'Shave thin for a crisp raw Caesar-style salad, or sear cut-side down until deeply caramelized with honey & flaky salt.',
+  cauliflower: 'Roast thin florets with olive oil, cumin, or curry spices until golden and crisp at the edges.',
+  beans: 'Start with crispy pan-fried white beans in olive oil, garlic, and herbs on toast, or smooth hummus.',
+  chickpeas: 'Roast with olive oil and spices until crunchy like croutons, or simmer gently in spiced tomato sauce.',
   mayo: 'Mix with lemon zest, garlic, or chili crisp as a thin swipe on crusty toasted bread.',
   mustard: 'Whisk a teaspoon of Dijon into a honey-lemon vinaigrette for bright depth without sharpness.',
   pickles: 'Try quick-pickled red onions or crisp cornichons alongside rich Comté and butter.',
@@ -48,14 +57,18 @@ export const GATEWAY_SUGGESTIONS: Record<string, string> = {
   oysters: 'Try small, crisp, briny East Coast oysters ice-cold with mignonette and a squeeze of lemon.',
   capers: 'Fry capers in olive oil until crispy like salty little blossoms over pasta or eggs.',
   fennel: 'Shave razor-thin with oranges, olive oil, and flaky salt — crisp, bright, and barely licoricey.',
+  raisins: 'Try plump golden raisins soaked briefly in warm chai or orange juice inside a spiced bake.',
+  coconut: 'Start with lightly toasted coconut flakes over yogurt or granola for crunch without heavy sweetness.',
 };
 
 export function inferGatewayIdea(name: string): string {
   const lower = name.toLowerCase().trim();
-  for (const [key, tip] of Object.entries(GATEWAY_SUGGESTIONS)) {
-    if (lower.includes(key) || key.includes(lower)) return tip;
+  // Check exact / longer keys first so 'raw tomatoes' beats 'tomatoes'
+  const sortedKeys = Object.keys(GATEWAY_SUGGESTIONS).sort((a, b) => b.length - a.length);
+  for (const key of sortedKeys) {
+    if (lower.includes(key) || key.includes(lower)) return GATEWAY_SUGGESTIONS[key];
   }
-  return 'Try it roasted/caramelized for texture, or paired alongside one of your favorite ingredients.';
+  return 'Start with a small amount paired alongside one of your favorite flavors, or try a different texture (crisp & fresh vs. softly cooked or blended).';
 }
 
 export interface ObsessionSuggestion {
