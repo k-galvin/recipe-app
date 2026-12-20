@@ -272,7 +272,7 @@ export function inferPantryDefaults(name: string): {
     return { location: 'cupboard', shelf: 'baking', sprite: 'vanilla', aisle: 'pantry' };
   }
   if (/(yeast)/.test(n)) {
-    return { location: 'fridge', shelf: 'condiments', sprite: 'yeast', aisle: 'pantry' };
+    return { location: 'cupboard', shelf: 'baking', sprite: 'yeast', aisle: 'pantry' };
   }
   if (/(walnut|pecan)/.test(n)) {
     return { location: 'cupboard', shelf: 'snacks', sprite: 'walnuts', aisle: 'pantry' };
