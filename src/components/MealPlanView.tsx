@@ -278,7 +278,7 @@ export const MealPlanView: React.FC<MealPlanViewProps> = ({
             </button>
             <button
               type="button"
-              className={`rec-pill ${weekOffset === 0 ? 'active' : ''}`}
+              className={`kit-chip ${weekOffset === 0 ? 'active' : ''}`}
               onClick={onResetWeek}
             >
               This Week
@@ -500,18 +500,18 @@ export const MealPlanView: React.FC<MealPlanViewProps> = ({
       {/* Meal Slot Editor Modal */}
       {editingSlot && (
         <div
-          className="rec-modal-overlay"
+          className="kit-modal-overlay"
           onClick={(e) => {
             if (e.target === e.currentTarget) setEditingSlot(null);
           }}
         >
           <form
-            className="rec-modal kit-slot-modal"
+            className="kit-modal-card kit-slot-modal"
             role="dialog"
             aria-modal="true"
             onSubmit={handleSaveSlot}
           >
-            <div className="rec-modal-header">
+            <div className="kit-modal-header">
               <div>
                 <span className="rec-overline rec-accent">
                   {DAYS_OF_WEEK.find((d) => d.key === editingSlot.dayKey)?.full} //{' '}
@@ -569,13 +569,13 @@ export const MealPlanView: React.FC<MealPlanViewProps> = ({
 
               <div className="kit-field">
                 <span className="rec-overline">Vibe Stamp</span>
-                <div className="kit-freshness-pills">
+                <div className="kit-chip-group">
                   {(['', 'leftovers', 'cleanout', 'dining_out', 'prep'] as MealTag[]).map(
                     (t) => (
                       <button
                         key={t || 'none'}
                         type="button"
-                        className={`rec-pill ${draftTag === t ? 'active' : ''}`}
+                        className={`kit-chip ${draftTag === t ? 'active' : ''}`}
                         onClick={() => setDraftTag(t)}
                       >
                         {MEAL_TAG_META[t].label}

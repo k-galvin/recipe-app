@@ -462,13 +462,15 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
 
         <main className="rec-main">
           {/* Editorial Masthead */}
-          <section className="rec-masthead">
+          <section className={`rec-masthead ${activeTab === 'pantry' ? 'kit-masthead-compact' : ''}`}>
             <div className="rec-masthead-top">
               <div>
                 <span className="rec-overline rec-accent">{currentMasthead.overline}</span>
                 <h1 className="rec-title">{currentMasthead.title}</h1>
               </div>
-              <p className="rec-subtitle">{currentMasthead.subtitle}</p>
+              {activeTab !== 'pantry' && (
+                <p className="rec-subtitle">{currentMasthead.subtitle}</p>
+              )}
             </div>
 
             {/* Mobile Tab Switcher */}

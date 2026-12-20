@@ -39,6 +39,20 @@ const FRESHNESS_OPTIONS: { key: Freshness; label: string }[] = [
   { key: 'low', label: 'Running Low' },
 ];
 
+// Order fridge shelves like a real fridge: Dairy/Eggs top, Sauces middle, Drinks lower, Produce in the bottom Crisper Drawer!
+const REAL_FRIDGE_UPPER: { key: PantryShelf; shortLabel: string }[] = [
+  { key: 'dairy', shortLabel: 'Dairy & Eggs' },
+  { key: 'condiments', shortLabel: 'Sauces & Jars' },
+  { key: 'drinks', shortLabel: 'Drinks & Prep' },
+];
+
+const REAL_CUPBOARD_SHELVES: { key: PantryShelf; shortLabel: string }[] = [
+  { key: 'snacks', shortLabel: 'Tea, Coffee & Treats' },
+  { key: 'grains', shortLabel: 'Grains & Breakfast' },
+  { key: 'baking', shortLabel: 'Baking & Spices' },
+  { key: 'jars', shortLabel: 'Oils & Jars' },
+];
+
 export const PantryView: React.FC<PantryViewProps> = ({
   items,
   recipes,
@@ -57,7 +71,7 @@ export const PantryView: React.FC<PantryViewProps> = ({
   const [customSpriteChosen, setCustomSpriteChosen] = useState(false);
   const [spritePickerOpen, setSpritePickerOpen] = useState(false);
 
-  // Filter / mobile cabinet switcher
+  // Filter state
   const [cabinetFilter, setCabinetFilter] = useState<'both' | 'fridge' | 'cupboard'>('both');
   const [freshnessFilter, setFreshnessFilter] = useState<'all' | 'use_soon' | 'low'>('all');
 
@@ -140,7 +154,11 @@ export const PantryView: React.FC<PantryViewProps> = ({
           .toLowerCase()
           .replace(/[^a-z\s]/g, ' ')
           .split(/\s+/)
-          .filter((w) => w.length >= 3 && !['and', 'the', 'with', 'fresh', 'organic', 'extra', 'virgin'].includes(w))
+          .filter(
+            (w) =>
+              w.length >= 3 &&
+              !['and', 'the', 'with', 'fresh', 'organic', 'extra', 'virgin'].includes(w)
+          )
       );
     const uniqueTokens = Array.from(new Set(pantryTokens));
     if (uniqueTokens.length === 0) return [];
@@ -169,87 +187,38 @@ export const PantryView: React.FC<PantryViewProps> = ({
   const activeShelvesForLocation =
     newLocation === 'fridge' ? FRIDGE_SHELVES : CUPBOARD_SHELVES;
 
-  function renderCabinet(
-    title: string,
-    subtitle: string,
-    location: 'fridge' | 'cupboard',
-    shelves: { key: PantryShelf; label: string; hint: string }[]
-  ) {
-    const locItems = visibleItems.filter((i) => i.location === location);
-
+  function renderShelfItem(item: PantryItem) {
     return (
-      <section className={`kit-cabinet kit-cabinet--${location}`}>
-        <div className="kit-cabinet-header">
-          <div>
-            <span className="rec-overline rec-accent">
-              {location === 'fridge' ? 'CHILLED // 38°F' : 'DRY GOODS // LARDER'}
-            </span>
-            <h2 className="kit-cabinet-title">{title}</h2>
-            <p className="kit-cabinet-sub">{subtitle}</p>
-          </div>
-          <div className="kit-cabinet-meta">
-            <span className="kit-cabinet-count">
-              {locItems.length} {locItems.length === 1 ? 'item' : 'items'}
-            </span>
-            <span className={`kit-cabinet-handle kit-cabinet-handle--${location}`} aria-hidden="true" />
-          </div>
+      <button
+        key={item.id}
+        type="button"
+        className={`kit-item-card is-${item.freshness}`}
+        onClick={() => setEditingItem({ ...item })}
+        title={`${item.name}${item.quantity ? ` (${item.quantity})` : ''}${
+          item.notes ? ` — ${item.notes}` : ''
+        }`}
+      >
+        {item.freshness !== 'fresh' && (
+          <span className={`kit-fresh-stamp stamp-${item.freshness}`}>
+            {item.freshness === 'use_soon' ? 'use soon' : 'low'}
+          </span>
+        )}
+        <div className="kit-item-sprite-wrap">
+          <img
+            src={SPRITE_MAP[item.sprite] || SPRITE_MAP.greens}
+            alt={item.name}
+            className="kit-item-sprite"
+            draggable={false}
+          />
         </div>
-
-        <div className="kit-shelves">
-          {shelves.map((shelf) => {
-            const shelfItems = locItems.filter((i) => i.shelf === shelf.key);
-            return (
-              <div key={shelf.key} className="kit-shelf">
-                <div className="kit-shelf-label-row">
-                  <span className="kit-shelf-name">{shelf.label}</span>
-                  <span className="kit-shelf-hint">{shelf.hint}</span>
-                </div>
-
-                <div className="kit-shelf-stage">
-                  {shelfItems.length > 0 ? (
-                    <div className="kit-shelf-items">
-                      {shelfItems.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          className={`kit-item-card is-${item.freshness}`}
-                          onClick={() => setEditingItem({ ...item })}
-                          title={item.notes || `${item.name} — click to edit`}
-                        >
-                          {item.freshness !== 'fresh' && (
-                            <span className={`kit-fresh-stamp stamp-${item.freshness}`}>
-                              {item.freshness === 'use_soon' ? 'use soon' : 'low'}
-                            </span>
-                          )}
-                          <div className="kit-item-sprite-wrap">
-                            <img
-                              src={SPRITE_MAP[item.sprite] || SPRITE_MAP.greens}
-                              alt={item.name}
-                              className="kit-item-sprite"
-                              draggable={false}
-                            />
-                          </div>
-                          <span className="kit-item-name">{item.name}</span>
-                          {item.quantity && (
-                            <span className="kit-item-qty">{item.quantity}</span>
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="kit-shelf-empty">
-                      <span>shelf clear</span>
-                    </div>
-                  )}
-                  <div className="kit-shelf-ledge" aria-hidden="true" />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+        <span className="kit-item-tag">{item.name}</span>
+      </button>
     );
   }
+
+  const fridgeItems = visibleItems.filter((i) => i.location === 'fridge');
+  const cupboardItems = visibleItems.filter((i) => i.location === 'cupboard');
+  const crisperItems = fridgeItems.filter((i) => i.shelf === 'produce');
 
   return (
     <div className="kit-pantry-view">
@@ -260,156 +229,157 @@ export const PantryView: React.FC<PantryViewProps> = ({
         </div>
       )}
 
-      {/* Quick-Add Shelf Bar */}
-      <form className="kit-quick-add" onSubmit={handleQuickAdd}>
-        <div className="kit-quick-add-row">
-          <button
-            type="button"
-            className="kit-sprite-trigger"
-            onClick={() => setSpritePickerOpen((p) => !p)}
-            title="Choose illustration"
-            aria-label="Choose watercolor illustration"
-          >
-            <img src={SPRITE_MAP[newSprite]} alt="" />
-          </button>
+      {/* Sleek Quick-Add Bar + Filter Row */}
+      <div className="kit-top-controls">
+        <form className="kit-quick-add" onSubmit={handleQuickAdd}>
+          <div className="kit-quick-add-row">
+            <button
+              type="button"
+              className="kit-sprite-trigger"
+              onClick={() => setSpritePickerOpen((p) => !p)}
+              title="Choose illustration"
+              aria-label="Choose watercolor illustration"
+            >
+              <img src={SPRITE_MAP[newSprite]} alt="" />
+            </button>
 
-          <input
-            type="text"
-            className="rec-input kit-quick-name"
-            value={newName}
-            onChange={(e) => handleNameChange(e.target.value)}
-            placeholder="Stock your shelves... e.g. oat milk, avocados, chili crisp, sourdough"
-            aria-label="Item name"
-          />
+            <input
+              type="text"
+              className="rec-input kit-quick-name"
+              value={newName}
+              onChange={(e) => handleNameChange(e.target.value)}
+              placeholder="Add to fridge or cupboard... e.g. comté, rocky's matcha, vanilla skyr"
+              aria-label="Item name"
+            />
 
-          <input
-            type="text"
-            className="rec-input kit-quick-qty"
-            value={newQty}
-            onChange={(e) => setNewQty(e.target.value)}
-            placeholder="Qty (e.g. 1 jar)"
-            aria-label="Quantity"
-          />
+            <input
+              type="text"
+              className="rec-input kit-quick-qty"
+              value={newQty}
+              onChange={(e) => setNewQty(e.target.value)}
+              placeholder="Qty"
+              aria-label="Quantity"
+            />
 
-          <select
-            className="rec-input kit-quick-select"
-            value={newLocation}
-            onChange={(e) => {
-              const loc = e.target.value as PantryLocation;
-              setNewLocation(loc);
-              setNewShelf(loc === 'fridge' ? 'produce' : 'grains');
-            }}
-            aria-label="Cabinet"
-          >
-            <option value="fridge">Fridge</option>
-            <option value="cupboard">Cupboard</option>
-          </select>
+            <select
+              className="rec-input kit-quick-select"
+              value={newLocation}
+              onChange={(e) => {
+                const loc = e.target.value as PantryLocation;
+                setNewLocation(loc);
+                setNewShelf(loc === 'fridge' ? 'produce' : 'grains');
+              }}
+              aria-label="Cabinet"
+            >
+              <option value="fridge">Fridge</option>
+              <option value="cupboard">Cupboard</option>
+            </select>
 
-          <select
-            className="rec-input kit-quick-select"
-            value={newShelf}
-            onChange={(e) => setNewShelf(e.target.value as PantryShelf)}
-            aria-label="Shelf"
-          >
-            {activeShelvesForLocation.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-
-          <button type="submit" className="rec-btn-primary" disabled={!newName.trim()}>
-            <Plus size={13} /> Stock
-          </button>
-        </div>
-
-        {spritePickerOpen && (
-          <div className="kit-sprite-picker">
-            <div className="kit-sprite-picker-head">
-              <span className="rec-overline rec-accent">PICK AN ILLUSTRATION</span>
-              <button
-                type="button"
-                className="rec-btn-ghost"
-                onClick={() => setSpritePickerOpen(false)}
-              >
-                <X size={13} /> Close
-              </button>
-            </div>
-            <div className="kit-sprite-grid">
-              {PANTRY_SPRITES.map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  className={`kit-sprite-opt ${newSprite === opt.key ? 'active' : ''}`}
-                  onClick={() => {
-                    setNewSprite(opt.key);
-                    setCustomSpriteChosen(true);
-                    setSpritePickerOpen(false);
-                  }}
-                >
-                  <img src={opt.imageUrl} alt={opt.label} />
-                  <span>{opt.label}</span>
-                </button>
+            <select
+              className="rec-input kit-quick-select"
+              value={newShelf}
+              onChange={(e) => setNewShelf(e.target.value as PantryShelf)}
+              aria-label="Shelf"
+            >
+              {activeShelvesForLocation.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.label}
+                </option>
               ))}
-            </div>
+            </select>
+
+            <button type="submit" className="rec-btn-primary" disabled={!newName.trim()}>
+              <Plus size={13} /> Stock
+            </button>
           </div>
-        )}
-      </form>
 
-      {/* Filter & Status Bar */}
-      <div className="kit-pantry-toolbar">
-        <div className="rec-pills">
-          <button
-            type="button"
-            className={`rec-pill ${cabinetFilter === 'both' ? 'active' : ''}`}
-            onClick={() => setCabinetFilter('both')}
-          >
-            <span>All Shelves</span>
-            <span className="rec-pill-count">{items.length}</span>
-          </button>
-          <button
-            type="button"
-            className={`rec-pill ${cabinetFilter === 'fridge' ? 'active' : ''}`}
-            onClick={() => setCabinetFilter('fridge')}
-          >
-            <span>Fridge</span>
-            <span className="rec-pill-count">
-              {items.filter((i) => i.location === 'fridge').length}
-            </span>
-          </button>
-          <button
-            type="button"
-            className={`rec-pill ${cabinetFilter === 'cupboard' ? 'active' : ''}`}
-            onClick={() => setCabinetFilter('cupboard')}
-          >
-            <span>Cupboard</span>
-            <span className="rec-pill-count">
-              {items.filter((i) => i.location === 'cupboard').length}
-            </span>
-          </button>
-        </div>
+          {spritePickerOpen && (
+            <div className="kit-sprite-picker">
+              <div className="kit-sprite-picker-head">
+                <span className="rec-overline rec-accent">PICK AN ILLUSTRATION</span>
+                <button
+                  type="button"
+                  className="rec-btn-ghost"
+                  onClick={() => setSpritePickerOpen(false)}
+                >
+                  <X size={13} /> Close
+                </button>
+              </div>
+              <div className="kit-sprite-grid">
+                {PANTRY_SPRITES.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    className={`kit-sprite-opt ${newSprite === opt.key ? 'active' : ''}`}
+                    onClick={() => {
+                      setNewSprite(opt.key);
+                      setCustomSpriteChosen(true);
+                      setSpritePickerOpen(false);
+                    }}
+                  >
+                    <img src={opt.imageUrl} alt={opt.label} />
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </form>
 
-        <div className="rec-quick-toggles">
-          <button
-            type="button"
-            className={`rec-pill ${freshnessFilter === 'use_soon' ? 'active' : ''}`}
-            onClick={() =>
-              setFreshnessFilter((prev) => (prev === 'use_soon' ? 'all' : 'use_soon'))
-            }
-          >
-            <span>Use Soon</span>
-            <span className="rec-pill-count">{useSoonCount}</span>
-          </button>
-          <button
-            type="button"
-            className={`rec-pill ${freshnessFilter === 'low' ? 'active' : ''}`}
-            onClick={() =>
-              setFreshnessFilter((prev) => (prev === 'low' ? 'all' : 'low'))
-            }
-          >
-            <span>Running Low</span>
-            <span className="rec-pill-count">{lowCount}</span>
-          </button>
+        <div className="kit-filter-row">
+          <div className="kit-chip-group">
+            <button
+              type="button"
+              className={`kit-chip ${cabinetFilter === 'both' ? 'active' : ''}`}
+              onClick={() => setCabinetFilter('both')}
+            >
+              <span>All</span>
+              <span className="kit-chip-count">{items.length}</span>
+            </button>
+            <button
+              type="button"
+              className={`kit-chip ${cabinetFilter === 'fridge' ? 'active' : ''}`}
+              onClick={() => setCabinetFilter('fridge')}
+            >
+              <span>Fridge</span>
+              <span className="kit-chip-count">
+                {items.filter((i) => i.location === 'fridge').length}
+              </span>
+            </button>
+            <button
+              type="button"
+              className={`kit-chip ${cabinetFilter === 'cupboard' ? 'active' : ''}`}
+              onClick={() => setCabinetFilter('cupboard')}
+            >
+              <span>Cupboard</span>
+              <span className="kit-chip-count">
+                {items.filter((i) => i.location === 'cupboard').length}
+              </span>
+            </button>
+          </div>
+
+          <div className="kit-chip-group">
+            <button
+              type="button"
+              className={`kit-chip ${freshnessFilter === 'use_soon' ? 'active' : ''}`}
+              onClick={() =>
+                setFreshnessFilter((prev) => (prev === 'use_soon' ? 'all' : 'use_soon'))
+              }
+            >
+              <span>Use Soon</span>
+              <span className="kit-chip-count">{useSoonCount}</span>
+            </button>
+            <button
+              type="button"
+              className={`kit-chip ${freshnessFilter === 'low' ? 'active' : ''}`}
+              onClick={() =>
+                setFreshnessFilter((prev) => (prev === 'low' ? 'all' : 'low'))
+              }
+            >
+              <span>Low</span>
+              <span className="kit-chip-count">{lowCount}</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -420,14 +390,13 @@ export const PantryView: React.FC<PantryViewProps> = ({
             <img src={SPRITE_MAP.eggs} alt="" />
             <img src={SPRITE_MAP.butter} alt="" />
             <img src={SPRITE_MAP.bread} alt="" />
-            <img src={SPRITE_MAP.citrus} alt="" />
-            <img src={SPRITE_MAP.tea_tin} alt="" />
+            <img src={SPRITE_MAP.matcha} alt="" />
+            <img src={SPRITE_MAP.chai} alt="" />
           </div>
           <span className="rec-overline rec-accent">YOUR ILLUSTRATED LARDER</span>
           <h2 className="kit-empty-title">your shelves are ready to stock</h2>
           <p>
-            Add what&rsquo;s currently in your fridge &amp; cupboards above, or start with a
-            curated set of everyday staples you can customize right away.
+            Add what&rsquo;s in your fridge &amp; cupboard above, or start with everyday staples.
           </p>
           <button type="button" className="rec-btn-primary" onClick={handleStockBasics}>
             <Sparkles size={13} /> Stock with Everyday Staples
@@ -435,40 +404,111 @@ export const PantryView: React.FC<PantryViewProps> = ({
         </div>
       ) : (
         <>
-          {/* The Two Illustrated Cabinets */}
+          {/* REALISTIC ILLUSTRATED FRIDGE & WOODEN CUPBOARD */}
           <div
             className={`kit-cabinets-grid ${
               cabinetFilter !== 'both' ? 'is-single' : ''
             }`}
           >
-            {(cabinetFilter === 'both' || cabinetFilter === 'fridge') &&
-              renderCabinet(
-                'The Fridge',
-                'fresh produce, dairy, sauces & cold drinks',
-                'fridge',
-                FRIDGE_SHELVES
-              )}
+            {/* ── THE FRIDGE ── */}
+            {(cabinetFilter === 'both' || cabinetFilter === 'fridge') && (
+              <section className="kit-fridge-appliance" aria-label="The Fridge">
+                {/* Outer enamel bezel + top bar */}
+                <div className="kit-fridge-top-bar">
+                  <div className="kit-appliance-badge">
+                    <span className="kit-fridge-temp-dot" />
+                    <span className="kit-appliance-name">FRIDGE</span>
+                    <span className="kit-appliance-meta">38°F</span>
+                  </div>
+                  <div className="kit-fridge-light-bar" aria-hidden="true" />
+                  <span className="kit-appliance-count">{fridgeItems.length}</span>
+                </div>
 
-            {(cabinetFilter === 'both' || cabinetFilter === 'cupboard') &&
-              renderCabinet(
-                'The Cupboard',
-                'bread, grains, spices, oils & cozy treats',
-                'cupboard',
-                CUPBOARD_SHELVES
-              )}
+                {/* Recessed illuminated interior cavity */}
+                <div className="kit-fridge-cavity">
+                  <div className="kit-fridge-glow" aria-hidden="true" />
+
+                  {/* 3 Frosted Glass Shelves */}
+                  {REAL_FRIDGE_UPPER.map((shelf) => {
+                    const shelfItems = fridgeItems.filter((i) => i.shelf === shelf.key);
+                    return (
+                      <div key={shelf.key} className="kit-fridge-shelf">
+                        <span className="kit-etched-tag">{shelf.shortLabel}</span>
+                        <div className="kit-shelf-items">
+                          {shelfItems.length > 0 ? (
+                            shelfItems.map(renderShelfItem)
+                          ) : (
+                            <span className="kit-shelf-empty-dot">·</span>
+                          )}
+                        </div>
+                        <div className="kit-glass-ledge" aria-hidden="true" />
+                      </div>
+                    );
+                  })}
+
+                  {/* Bottom Frosted Crisper Drawer (Produce & Herbs) */}
+                  <div className="kit-crisper-drawer">
+                    <div className="kit-crisper-top-lip">
+                      <span className="kit-etched-tag">Crisper · Produce</span>
+                      <span className="kit-crisper-handle" aria-hidden="true" />
+                    </div>
+                    <div className="kit-crisper-bin">
+                      <div className="kit-shelf-items">
+                        {crisperItems.length > 0 ? (
+                          crisperItems.map(renderShelfItem)
+                        ) : (
+                          <span className="kit-shelf-empty-dot">·</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* ── THE WOODEN CUPBOARD ── */}
+            {(cabinetFilter === 'both' || cabinetFilter === 'cupboard') && (
+              <section className="kit-cupboard-appliance" aria-label="The Cupboard">
+                {/* Crown molding header */}
+                <div className="kit-cupboard-crown">
+                  <div className="kit-appliance-badge">
+                    <span className="kit-brass-knob" aria-hidden="true" />
+                    <span className="kit-appliance-name">CUPBOARD</span>
+                  </div>
+                  <span className="kit-appliance-count">{cupboardItems.length}</span>
+                </div>
+
+                {/* Recessed wood-framed pantry cavity */}
+                <div className="kit-cupboard-cavity">
+                  {REAL_CUPBOARD_SHELVES.map((shelf) => {
+                    const shelfItems = cupboardItems.filter((i) => i.shelf === shelf.key);
+                    return (
+                      <div key={shelf.key} className="kit-wood-shelf-bay">
+                        <span className="kit-brass-tag">{shelf.shortLabel}</span>
+                        <div className="kit-shelf-items">
+                          {shelfItems.length > 0 ? (
+                            shelfItems.map(renderShelfItem)
+                          ) : (
+                            <span className="kit-shelf-empty-dot">·</span>
+                          )}
+                        </div>
+                        <div className="kit-oak-plank" aria-hidden="true" />
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
           </div>
 
           {/* Cook from my Fridge */}
           {fridgeMatches.length > 0 && (
             <section className="kit-cook-from-fridge">
               <div className="kit-cff-header">
-                <div>
-                  <span className="rec-overline rec-accent">
-                    <ChefHat size={10} style={{ display: 'inline', marginRight: 5 }} />
-                    COOK FROM YOUR SHELVES
-                  </span>
-                  <h3 className="kit-cff-title">Recipes matching what you have right now</h3>
-                </div>
+                <span className="rec-overline rec-accent">
+                  <ChefHat size={10} style={{ display: 'inline', marginRight: 5 }} />
+                  COOK FROM YOUR SHELVES
+                </span>
               </div>
               <div className="kit-cff-grid">
                 {fridgeMatches.map(({ recipe, matchedCount, totalCount, matchedNames }) => (
@@ -478,11 +518,9 @@ export const PantryView: React.FC<PantryViewProps> = ({
                     className="kit-cff-card"
                     onClick={() => onOpenRecipe(recipe)}
                   >
-                    <div className="kit-cff-card-top">
-                      <span className="kit-cff-match-badge">
-                        {matchedCount}/{totalCount} on hand
-                      </span>
-                    </div>
+                    <span className="kit-cff-match-badge">
+                      {matchedCount}/{totalCount} on hand
+                    </span>
                     <div className="kit-cff-recipe-title">{recipe.title}</div>
                     <div className="kit-cff-ingredients">
                       {matchedNames.join(' · ')}
@@ -495,25 +533,25 @@ export const PantryView: React.FC<PantryViewProps> = ({
         </>
       )}
 
-      {/* Item Inspector / Editor Modal */}
+      {/* Fixed Centered Item Editor Modal */}
       {editingItem && (
         <div
-          className="rec-modal-overlay"
+          className="kit-modal-overlay"
           onClick={(e) => {
             if (e.target === e.currentTarget) setEditingItem(null);
           }}
         >
-          <div className="rec-modal kit-item-modal" role="dialog" aria-modal="true">
-            <div className="rec-modal-header">
+          <div className="kit-modal-card kit-item-modal" role="dialog" aria-modal="true">
+            <div className="kit-modal-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                 <img
-                  src={SPRITE_MAP[editingItem.sprite]}
+                  src={SPRITE_MAP[editingItem.sprite] || SPRITE_MAP.greens}
                   alt=""
                   className="kit-modal-sprite"
                 />
                 <div>
                   <span className="rec-overline rec-accent">SHELF ITEM</span>
-                  <h3 style={{ margin: '0.15rem 0 0', fontSize: '1.15rem', fontWeight: 800 }}>
+                  <h3 style={{ margin: '0.15rem 0 0', fontSize: '1.1rem', fontWeight: 800 }}>
                     {editingItem.name}
                   </h3>
                 </div>
@@ -557,12 +595,12 @@ export const PantryView: React.FC<PantryViewProps> = ({
 
               <div className="kit-field">
                 <span className="rec-overline">Freshness</span>
-                <div className="kit-freshness-pills">
+                <div className="kit-chip-group">
                   {FRESHNESS_OPTIONS.map((opt) => (
                     <button
                       key={opt.key}
                       type="button"
-                      className={`rec-pill ${editingItem.freshness === opt.key ? 'active' : ''}`}
+                      className={`kit-chip ${editingItem.freshness === opt.key ? 'active' : ''}`}
                       onClick={() =>
                         setEditingItem({ ...editingItem, freshness: opt.key })
                       }
@@ -671,7 +709,7 @@ export const PantryView: React.FC<PantryViewProps> = ({
                     triggerAddToGrocery(editingItem);
                   }}
                 >
-                  <ShoppingBasket size={12} /> + Grocery List
+                  <ShoppingBasket size={12} /> + Grocery
                 </button>
               </div>
               <button
