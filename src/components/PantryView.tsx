@@ -97,10 +97,15 @@ export const PantryView: React.FC<PantryViewProps> = ({
         staple.name.toLowerCase(),
         ...staple.matchKeywords.map((k) => k.toLowerCase()),
       ].filter(Boolean);
+      const excludes = (staple.excludeKeywords || []).map((k) => k.toLowerCase());
 
       const matched = items.find((p) => {
         const pLower = p.name.toLowerCase();
-        return keywords.some((kw) => pLower.includes(kw));
+        if (excludes.some((ex) => pLower.includes(ex))) return false;
+        return keywords.some((kw) => {
+          const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          return new RegExp(`\\b${escaped}`, 'i').test(pLower);
+        });
       });
 
       const status: 'stocked' | 'low' | 'missing' = !matched

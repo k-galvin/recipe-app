@@ -26,7 +26,7 @@ const LS_MEAL_PLAN = 'archival_kitchen_meal_plan_v1';
 const LS_GROCERY = 'archival_kitchen_grocery_v1';
 const LS_PALATE = 'archival_kitchen_palate_v1';
 const LS_LATTE = 'archival_kitchen_latte_v1';
-const LS_CORE_STAPLES = 'archival_kitchen_core_staples_v1';
+const LS_CORE_STAPLES = 'archival_kitchen_core_staples_v2';
 
 // ── Local Storage Helpers ───────────────────────────────────────────────────
 
