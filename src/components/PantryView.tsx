@@ -327,7 +327,7 @@ export const PantryView: React.FC<PantryViewProps> = ({
               className="rec-input kit-quick-name"
               value={newName}
               onChange={(e) => handleNameChange(e.target.value)}
-              placeholder="Add to fridge or cupboard... e.g. comté, rocky's matcha, vanilla skyr"
+              placeholder="Add item (e.g. comté, matcha, skyr)..."
               aria-label="Item name"
             />
 
@@ -341,7 +341,7 @@ export const PantryView: React.FC<PantryViewProps> = ({
             />
 
             <select
-              className="rec-input kit-quick-select"
+              className="rec-input kit-quick-select kit-quick-select--location"
               value={newLocation}
               onChange={(e) => {
                 const loc = e.target.value as PantryLocation;
@@ -355,7 +355,7 @@ export const PantryView: React.FC<PantryViewProps> = ({
             </select>
 
             <select
-              className="rec-input kit-quick-select"
+              className="rec-input kit-quick-select kit-quick-select--shelf"
               value={newShelf}
               onChange={(e) => setNewShelf(e.target.value as PantryShelf)}
               aria-label="Shelf"
@@ -367,7 +367,7 @@ export const PantryView: React.FC<PantryViewProps> = ({
               ))}
             </select>
 
-            <button type="submit" className="rec-btn-primary" disabled={!newName.trim()}>
+            <button type="submit" className="rec-btn-primary kit-quick-submit" disabled={!newName.trim()}>
               <Plus size={13} /> Stock
             </button>
           </div>
