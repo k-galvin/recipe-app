@@ -1,4 +1,9 @@
-import { supabase, getSupabaseSession } from './supabase';
+import {
+  supabase,
+  getSupabaseSession,
+  signMiseImageUrls,
+  toCanonicalMiseUrl,
+} from './supabase';
 import type {
   CoreStaple,
   PantryItem,
@@ -450,10 +455,7 @@ function mapLatteRow(row: Record<string, any>): LattePour {
 }
 
 function toLatteRow(pour: LattePour) {
-  const safeUrl =
-    pour.imageUrl && !pour.imageUrl.trim().startsWith('data:')
-      ? pour.imageUrl.trim()
-      : null;
+  const safeUrl = toCanonicalMiseUrl(pour.imageUrl);
 
   return {
     id: pour.id,
@@ -478,7 +480,12 @@ export async function fetchLattePours(): Promise<LattePour[] | null> {
       console.warn('Latte pours fetch failed:', error.message);
       return null;
     }
-    return (data || []).map(mapLatteRow);
+    const pours = (data || []).map(mapLatteRow);
+    const signed = await signMiseImageUrls(pours.map((p) => p.imageUrl));
+    return pours.map((p) => ({
+      ...p,
+      imageUrl: p.imageUrl ? signed.get(p.imageUrl) || p.imageUrl : p.imageUrl,
+    }));
   } catch {
     return null;
   }

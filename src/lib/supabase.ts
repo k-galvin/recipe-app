@@ -102,10 +102,7 @@ function mapRowToRecipe(row: Record<string, any>): Recipe {
 
 // Convert app Recipe type to database row — NEVER persist base64 data: URLs
 function mapRecipeToRow(recipe: Recipe) {
-  const safeImageUrl =
-    recipe.imageUrl && !recipe.imageUrl.trim().startsWith('data:')
-      ? recipe.imageUrl.trim()
-      : null;
+  const safeImageUrl = toCanonicalMiseUrl(recipe.imageUrl);
 
   return {
     id: recipe.id,
@@ -127,6 +124,53 @@ function mapRecipeToRow(recipe: Recipe) {
   };
 }
 
+const MISE_PUB_RE = /^https:\/\/[^/]+\/storage\/v1\/object\/public\/(mise-images)\/([^?#]+)/i;
+const MISE_SIGN_RE = /^https:\/\/[^/]+\/storage\/v1\/object\/sign\/(mise-images)\/([^?#]+)/i;
+
+export function toCanonicalMiseUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.startsWith('data:')) return null;
+  const m = trimmed.match(MISE_SIGN_RE);
+  if (m) {
+    const origin = new URL(trimmed).origin;
+    return `${origin}/storage/v1/object/public/${m[1]}/${m[2]}`;
+  }
+  return trimmed;
+}
+
+export async function signMiseImageUrls(urls: (string | null | undefined)[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!supabase) return out;
+  const toSign: { raw: string; path: string }[] = [];
+  for (const raw of urls) {
+    if (!raw || out.has(raw)) continue;
+    const m = raw.match(MISE_PUB_RE);
+    if (m) {
+      toSign.push({ raw, path: decodeURIComponent(m[2]) });
+    } else {
+      out.set(raw, raw);
+    }
+  }
+  if (toSign.length === 0) return out;
+  const uniquePaths = Array.from(new Set(toSign.map((x) => x.path)));
+  for (let i = 0; i < uniquePaths.length; i += 100) {
+    const { data } = await supabase.storage
+      .from('mise-images')
+      .createSignedUrls(uniquePaths.slice(i, i + 100), 3600);
+    if (!Array.isArray(data)) continue;
+    const byPath = new Map<string, string>();
+    data.forEach((r) => {
+      if (r.path && r.signedUrl) byPath.set(r.path, r.signedUrl);
+    });
+    toSign.forEach((x) => {
+      const s = byPath.get(x.path);
+      if (s) out.set(x.raw, s);
+    });
+  }
+  return out;
+}
+
 export async function fetchSupabaseRecipes(): Promise<Recipe[] | null> {
   if (!supabase) return null;
   try {
@@ -139,7 +183,12 @@ export async function fetchSupabaseRecipes(): Promise<Recipe[] | null> {
       console.warn('Supabase fetch failed:', error.message);
       return null;
     }
-    return (data || []).map(mapRowToRecipe);
+    const recipes = (data || []).map(mapRowToRecipe);
+    const signed = await signMiseImageUrls(recipes.map((r) => r.imageUrl));
+    return recipes.map((r) => ({
+      ...r,
+      imageUrl: r.imageUrl ? signed.get(r.imageUrl) || r.imageUrl : r.imageUrl,
+    }));
   } catch (err) {
     console.warn('Error communicating with Supabase:', err);
     return null;
@@ -267,8 +316,11 @@ export async function uploadRecipeImage(
       return { url: null, error: uploadError.message };
     }
 
+    const { data: signedData } = await supabase.storage
+      .from('mise-images')
+      .createSignedUrl(filePath, 3600);
     const { data } = supabase.storage.from('mise-images').getPublicUrl(filePath);
-    return { url: data.publicUrl };
+    return { url: signedData?.signedUrl || data.publicUrl };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Error uploading image to Supabase';
     console.warn('Error uploading image to Supabase:', err);

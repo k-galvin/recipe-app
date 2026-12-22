@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Send, Sparkles, X } from 'lucide-react';
 import type { Recipe } from '../types/recipe';
 import { getStoredSettings } from '../lib/storage';
+import { getSupabaseSession } from '../lib/supabase';
 import { generateLocalSuggestion } from '../lib/parser';
 
 interface SuggestionsDrawerProps {
@@ -35,9 +36,14 @@ export const SuggestionsDrawer: React.FC<SuggestionsDrawerProps> = ({
     const settings = getStoredSettings();
 
     try {
+      const session = await getSupabaseSession();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
       const res = await fetch('/api/suggestions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           prompt: q,
           recipes,

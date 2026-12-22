@@ -3,7 +3,7 @@ import { ArrowLeft, ImagePlus, Plus, Trash2, X } from 'lucide-react';
 import type { Recipe, Ingredient, InstructionStep } from '../types/recipe';
 import { parseRecipeFromTextFallback, parseWithGemini, extractTimerMinutes } from '../lib/parser';
 import { getStoredSettings } from '../lib/storage';
-import { uploadRecipeImage } from '../lib/supabase';
+import { getSupabaseSession, uploadRecipeImage } from '../lib/supabase';
 
 interface ImportModalProps {
   onClose: () => void;
@@ -214,9 +214,14 @@ export const ImportModal: React.FC<ImportModalProps> = ({
     setErrorMessage(null);
     try {
       const settings = getStoredSettings();
+      const session = await getSupabaseSession();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
       const res = await fetch('/api/parse-url', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           url: urlInput.trim(),
           geminiKey: settings.geminiApiKey,
@@ -258,9 +263,14 @@ export const ImportModal: React.FC<ImportModalProps> = ({
 
     try {
       // Try serverless endpoint first
+      const session = await getSupabaseSession();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (session?.access_token) {
+        headers.Authorization = `Bearer ${session.access_token}`;
+      }
       const res = await fetch('/api/parse-text', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           text: rawTextInput,
           apiKey: settings.geminiApiKey,
