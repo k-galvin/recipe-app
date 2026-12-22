@@ -538,9 +538,53 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
   }, [recipes]);
 
   const filteredRecipes = useMemo(() => {
-    const feelGoodKeywords = (coreStaples.length > 0 ? coreStaples : DEFAULT_CORE_STAPLES).flatMap(
-      (s) => [s.name.toLowerCase(), ...s.matchKeywords.map((k) => k.toLowerCase())]
-    );
+    const wholeFoodFeelGoodTerms = [
+      'rye bread',
+      'rugbrød',
+      'rugbrod',
+      'smoked salmon',
+      'smoked trout',
+      'smoked fish',
+      'salmon',
+      'blueberry',
+      'blueberries',
+      'raspberry',
+      'raspberries',
+      'strawberry',
+      'strawberries',
+      'blackberry',
+      'blackberries',
+      'berries',
+      'greek yogurt',
+      'skyr',
+      'spinach',
+      'lentil',
+      'walnut',
+      'almonds',
+      'rolled oats',
+      'old fashioned oats',
+      'steel cut oats',
+      'oatmeal',
+      'kiwi',
+      'chia',
+      'flax',
+      'pepita',
+      'hemp',
+      'sunflower seed',
+      'pumpkin seed',
+      'mint tea',
+    ];
+    const treatOrPastaTags = new Set([
+      'pastry',
+      'sweets',
+      'dessert',
+      'desserts',
+      'cake',
+      'cookies',
+      'pasta',
+    ]);
+    const treatOrPastaTitleRe =
+      /\b(cake|bun|buns|cookie|cookies|brownie|brownies|tart|pie|pastry|croissant|scone|muffin|cupcake|donut|doughnut|brioche|tiramisu|cheesecake|crumble|cobbler|fudge|frosting|biscotti|shortbread|galette|clafoutis|pasta|spaghetti|rigatoni|lasagna|fettuccine|linguine|penne|gnocchi|macaroni|noodle|noodles|ramen|udon)\b/i;
 
     return recipes.filter((recipe) => {
       if (favoritesOnly && !recipe.favorite) return false;
@@ -550,15 +594,29 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
         if (!isQuickTag && (total === 0 || total > 30)) return false;
       }
       if (feelGoodOnly) {
-        const hasTag = recipe.tags.some((t) =>
-          ['feel-good', 'feel good', 'everyday', 'skin-friendly'].includes(t.toLowerCase())
+        const hasExplicitTag = recipe.tags.some((t) =>
+          ['feel-good', 'feel good', 'skin-friendly'].includes(t.toLowerCase())
         );
-        if (!hasTag) {
-          const matchedStaples = recipe.ingredients.filter((ing) => {
+        if (!hasExplicitTag) {
+          const isTreatOrPasta =
+            recipe.tags.some((t) => treatOrPastaTags.has(t.toLowerCase())) ||
+            treatOrPastaTitleRe.test(recipe.title);
+          if (isTreatOrPasta) return false;
+
+          const matchedTerms = new Set<string>();
+          for (const ing of recipe.ingredients) {
             const txt = `${ing.name} ${ing.originalText || ''}`.toLowerCase();
-            return feelGoodKeywords.some((kw) => kw.length >= 3 && txt.includes(kw));
-          });
-          if (matchedStaples.length < 2) return false;
+            if (/\b(flour|milk|butter|extract)\b/.test(txt) && /\b(rye|oat|almond)\b/.test(txt)) {
+              continue;
+            }
+            for (const term of wholeFoodFeelGoodTerms) {
+              if (txt.includes(term)) {
+                matchedTerms.add(term);
+                break;
+              }
+            }
+          }
+          if (matchedTerms.size < 2) return false;
         }
       }
       if (quickAssemblyOnly) {
