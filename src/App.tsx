@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { BookOpen, CalendarDays, Clock, Coffee, Heart, Plus, Refrigerator, Search } from 'lucide-react';
+import { BookOpen, CalendarDays, Clock, Coffee, Heart, Plus, Refrigerator, Search, Sparkles, Zap } from 'lucide-react';
 import type { Recipe } from './types/recipe';
 import {
+  DEFAULT_CORE_STAPLES,
   getMondayIso,
   inferPantryDefaults,
+  type CoreStaple,
   type GroceryItem,
   type KitchenTab,
   type MealPlanEntry,
@@ -47,6 +49,11 @@ import {
   fetchLattePours,
   upsertLattePour,
   deleteLattePour,
+  loadLocalCoreStaples,
+  saveLocalCoreStaples,
+  fetchCoreStaples,
+  upsertCoreStaple,
+  deleteCoreStaple,
 } from './lib/kitchenDb';
 import { Spine } from './components/Spine';
 import { TopNav } from './components/TopNav';
@@ -78,6 +85,7 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
   const [groceryItems, setGroceryItems] = useState<GroceryItem[]>([]);
   const [palateItems, setPalateItems] = useState<PalateItem[]>([]);
   const [lattePours, setLattePours] = useState<LattePour[]>([]);
+  const [coreStaples, setCoreStaples] = useState<CoreStaple[]>(() => loadLocalCoreStaples());
   const [weekOffset, setWeekOffset] = useState(0);
 
   // Recipe filters
@@ -85,6 +93,8 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
   const [selectedTag, setSelectedTag] = useState<string>('All');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [quickOnly, setQuickOnly] = useState(false);
+  const [feelGoodOnly, setFeelGoodOnly] = useState(false);
+  const [quickAssemblyOnly, setQuickAssemblyOnly] = useState(false);
   const [cloudConnected, setCloudConnected] = useState(false);
 
   // Active modals & overlays
@@ -150,6 +160,13 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
         if (remote !== null) {
           setLattePours(remote);
           saveLocalLattePours(remote);
+        }
+      });
+
+      fetchCoreStaples().then((remote) => {
+        if (remote !== null) {
+          setCoreStaples(remote);
+          saveLocalCoreStaples(remote);
         }
       });
 
@@ -220,6 +237,66 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
     if (updatedTarget && isSupabaseConfigured()) {
       upsertSupabaseRecipe(updatedTarget);
     }
+  }
+
+  function handleToggleRecipeTag(recipe: Recipe, tag: string) {
+    const hasTag = recipe.tags.includes(tag);
+    const nextTags = hasTag
+      ? recipe.tags.filter((t) => t !== tag)
+      : [...recipe.tags, tag];
+    handleSaveRecipe({ ...recipe, tags: nextTags });
+  }
+
+  function handleSaveCoreStaple(staple: CoreStaple) {
+    setCoreStaples((prev) => {
+      const exists = prev.some((s) => s.id === staple.id);
+      const next = exists
+        ? prev.map((s) => (s.id === staple.id ? staple : s))
+        : [...prev, staple];
+      saveLocalCoreStaples(next);
+      return next;
+    });
+    if (isSupabaseConfigured()) {
+      upsertCoreStaple(staple);
+    }
+  }
+
+  function handleDeleteCoreStaple(id: string) {
+    setCoreStaples((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      saveLocalCoreStaples(next);
+      return next;
+    });
+    if (isSupabaseConfigured()) {
+      deleteCoreStaple(id);
+    }
+  }
+
+  function handleBulkRestockStaples(staples: CoreStaple[]): number {
+    const existingNames = new Set(
+      groceryItems.filter((g) => !g.checked).map((g) => g.name.toLowerCase().trim())
+    );
+    const now = new Date().toISOString();
+    const toAdd: GroceryItem[] = [];
+    for (const s of staples) {
+      if (existingNames.has(s.name.toLowerCase().trim())) continue;
+      const defaults = inferPantryDefaults(s.name);
+      toAdd.push({
+        id: `groc-staple-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: s.name,
+        quantity: s.defaultQuantity || '',
+        aisle: defaults.aisle,
+        checked: false,
+        source: 'pantry_low',
+        createdAt: now,
+        updatedAt: now,
+      });
+      existingNames.add(s.name.toLowerCase().trim());
+    }
+    if (toAdd.length > 0) {
+      handleBulkAddGrocery(toAdd);
+    }
+    return toAdd.length;
   }
 
   // ── Pantry Handlers ────────────────────────────────────────────────────────
@@ -461,12 +538,38 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
   }, [recipes]);
 
   const filteredRecipes = useMemo(() => {
+    const feelGoodKeywords = (coreStaples.length > 0 ? coreStaples : DEFAULT_CORE_STAPLES).flatMap(
+      (s) => [s.name.toLowerCase(), ...s.matchKeywords.map((k) => k.toLowerCase())]
+    );
+
     return recipes.filter((recipe) => {
       if (favoritesOnly && !recipe.favorite) return false;
       if (quickOnly) {
         const total = (recipe.prepTimeMinutes || 0) + (recipe.cookTimeMinutes || 0);
         const isQuickTag = recipe.tags.some((t) => t.toLowerCase() === 'quick');
         if (!isQuickTag && (total === 0 || total > 30)) return false;
+      }
+      if (feelGoodOnly) {
+        const hasTag = recipe.tags.some((t) =>
+          ['feel-good', 'feel good', 'everyday', 'skin-friendly'].includes(t.toLowerCase())
+        );
+        if (!hasTag) {
+          const matchedStaples = recipe.ingredients.filter((ing) => {
+            const txt = `${ing.name} ${ing.originalText || ''}`.toLowerCase();
+            return feelGoodKeywords.some((kw) => kw.length >= 3 && txt.includes(kw));
+          });
+          if (matchedStaples.length < 2) return false;
+        }
+      }
+      if (quickAssemblyOnly) {
+        const hasTag = recipe.tags.some((t) =>
+          ['quick assembly', 'no-cook', 'everyday', 'assembly'].includes(t.toLowerCase())
+        );
+        const total = (recipe.prepTimeMinutes || 0) + (recipe.cookTimeMinutes || 0);
+        const isFastOrSimple =
+          (total > 0 && total <= 15) ||
+          (recipe.ingredients.length > 0 && recipe.ingredients.length <= 5 && (recipe.cookTimeMinutes || 0) <= 10);
+        if (!hasTag && !isFastOrSimple) return false;
       }
       if (selectedTag !== 'All' && !recipe.tags.includes(selectedTag)) {
         return false;
@@ -483,7 +586,7 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
       }
       return true;
     });
-  }, [recipes, selectedTag, favoritesOnly, quickOnly, searchQuery]);
+  }, [recipes, coreStaples, selectedTag, favoritesOnly, quickOnly, feelGoodOnly, quickAssemblyOnly, searchQuery]);
 
   const groceryLeftCount = useMemo(
     () => groceryItems.filter((g) => !g.checked).length,
@@ -655,6 +758,24 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
                   <div className="rec-quick-toggles">
                     <button
                       type="button"
+                      onClick={() => setFeelGoodOnly((prev) => !prev)}
+                      className={`rec-pill ${feelGoodOnly ? 'active' : ''}`}
+                      aria-pressed={feelGoodOnly}
+                    >
+                      <Sparkles size={10} />
+                      <span>Feel-Good</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQuickAssemblyOnly((prev) => !prev)}
+                      className={`rec-pill ${quickAssemblyOnly ? 'active' : ''}`}
+                      aria-pressed={quickAssemblyOnly}
+                    >
+                      <Zap size={10} />
+                      <span>Quick Assembly</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setFavoritesOnly((prev) => !prev)}
                       className={`rec-pill ${favoritesOnly ? 'active' : ''}`}
                       aria-pressed={favoritesOnly}
@@ -682,10 +803,14 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
             <PantryView
               items={pantryItems}
               recipes={recipes}
+              coreStaples={coreStaples}
               onSaveItem={handleSavePantryItem}
               onBulkAddItems={handleBulkAddPantry}
               onDeleteItem={handleDeletePantryItem}
               onAddToGrocery={handleQuickAddGroceryFromPantry}
+              onBulkRestockStaples={handleBulkRestockStaples}
+              onSaveCoreStaple={handleSaveCoreStaple}
+              onDeleteCoreStaple={handleDeleteCoreStaple}
               onOpenRecipe={(r) => setViewingRecipe(r)}
             />
           )}
@@ -790,6 +915,7 @@ export const App: React.FC<RecipesAppProps> = ({ embedded = false }) => {
             setViewingRecipe(null);
             setIsImportOpen(true);
           }}
+          onToggleTag={handleToggleRecipeTag}
         />
       )}
 

@@ -107,6 +107,33 @@ export interface GroceryItem {
   updatedAt: string;
 }
 
+export interface CoreStaple {
+  id: string;
+  name: string;
+  defaultQuantity: string;
+  matchKeywords: string[];
+  sortOrder: number;
+}
+
+export const DEFAULT_CORE_STAPLES: CoreStaple[] = [
+  { id: 'staple-rye-bread', name: 'Rye Bread', defaultQuantity: '1 loaf', matchKeywords: ['rye', 'rugbrød', 'rugbrod'], sortOrder: 0 },
+  { id: 'staple-smoked-fish', name: 'Smoked Fish', defaultQuantity: '1 pack', matchKeywords: ['smoked salmon', 'smoked trout', 'smoked fish', 'lox'], sortOrder: 1 },
+  { id: 'staple-berries', name: 'Berries', defaultQuantity: '1 punnet', matchKeywords: ['berr', 'blueberr', 'raspberr', 'strawberr', 'blackberr'], sortOrder: 2 },
+  { id: 'staple-greek-yogurt', name: 'Greek Yogurt', defaultQuantity: '1 tub', matchKeywords: ['greek yogurt', 'skyr', 'yogurt'], sortOrder: 3 },
+  { id: 'staple-seeds', name: 'Mixed Seeds', defaultQuantity: '1 jar', matchKeywords: ['seed', 'chia', 'flax', 'pepita', 'sunflower', 'hemp'], sortOrder: 4 },
+  { id: 'staple-spinach', name: 'Spinach', defaultQuantity: '1 bag', matchKeywords: ['spinach'], sortOrder: 5 },
+  { id: 'staple-lentils', name: 'Lentils', defaultQuantity: '1 bag', matchKeywords: ['lentil'], sortOrder: 6 },
+  { id: 'staple-walnuts', name: 'Walnuts', defaultQuantity: '1 bag', matchKeywords: ['walnut'], sortOrder: 7 },
+  { id: 'staple-almonds', name: 'Almonds', defaultQuantity: '1 bag', matchKeywords: ['almond'], sortOrder: 8 },
+  { id: 'staple-oats', name: 'Old Fashioned Oats', defaultQuantity: '1 canister', matchKeywords: ['oat'], sortOrder: 9 },
+  { id: 'staple-citrus', name: 'Citrus', defaultQuantity: '3–4 pieces', matchKeywords: ['lemon', 'lime', 'orange', 'grapefruit', 'citrus', 'mandarin', 'clementine'], sortOrder: 10 },
+  { id: 'staple-kiwi', name: 'Kiwi', defaultQuantity: '3–4 pieces', matchKeywords: ['kiwi'], sortOrder: 11 },
+  { id: 'staple-salmon', name: 'Salmon', defaultQuantity: '2 fillets', matchKeywords: ['salmon'], sortOrder: 12 },
+  { id: 'staple-dark-chocolate', name: 'Dark Chocolate', defaultQuantity: '1 bar', matchKeywords: ['dark chocolate', 'chocolate'], sortOrder: 13 },
+  { id: 'staple-mint-tea', name: 'Mint Tea', defaultQuantity: '1 tin', matchKeywords: ['mint tea', 'peppermint'], sortOrder: 14 },
+  { id: 'staple-black-coffee', name: 'Black Coffee', defaultQuantity: '1 bag', matchKeywords: ['coffee', 'espresso'], sortOrder: 15 },
+];
+
 export interface SpriteOption {
   key: PantrySprite;
   label: string;

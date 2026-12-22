@@ -1,5 +1,6 @@
 import { supabase, getSupabaseSession } from './supabase';
 import type {
+  CoreStaple,
   PantryItem,
   MealPlanEntry,
   GroceryItem,
@@ -12,6 +13,7 @@ import type {
   MealTag,
   GroceryAisle,
 } from '../types/kitchen';
+import { DEFAULT_CORE_STAPLES } from '../types/kitchen';
 import type {
   PalateItem,
   PalateKind,
@@ -24,6 +26,7 @@ const LS_MEAL_PLAN = 'archival_kitchen_meal_plan_v1';
 const LS_GROCERY = 'archival_kitchen_grocery_v1';
 const LS_PALATE = 'archival_kitchen_palate_v1';
 const LS_LATTE = 'archival_kitchen_latte_v1';
+const LS_CORE_STAPLES = 'archival_kitchen_core_staples_v1';
 
 // ── Local Storage Helpers ───────────────────────────────────────────────────
 
@@ -503,4 +506,68 @@ export async function deleteLattePour(id: string): Promise<boolean> {
     return false;
   }
   return true;
+}
+
+// ── Feel-Good Core Staples ───────────────────────────────────────────────────
+
+export function loadLocalCoreStaples(): CoreStaple[] {
+  try {
+    const raw = localStorage.getItem(LS_CORE_STAPLES);
+    if (!raw) return DEFAULT_CORE_STAPLES;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_CORE_STAPLES;
+    return parsed as CoreStaple[];
+  } catch {
+    return DEFAULT_CORE_STAPLES;
+  }
+}
+
+export function saveLocalCoreStaples(staples: CoreStaple[]): void {
+  try {
+    localStorage.setItem(LS_CORE_STAPLES, JSON.stringify(staples));
+  } catch {
+    // ignore
+  }
+}
+
+export async function fetchCoreStaples(): Promise<CoreStaple[] | null> {
+  if (!supabase) return null;
+  const session = await getSupabaseSession();
+  if (!session?.user) return null;
+
+  const { data, error } = await supabase
+    .from('kitchen_core_staples')
+    .select('id, name, default_quantity, match_keywords, sort_order')
+    .order('sort_order', { ascending: true });
+
+  if (error || !data || data.length === 0) return null;
+
+  return data.map((row) => ({
+    id: String(row.id),
+    name: String(row.name || ''),
+    defaultQuantity: String(row.default_quantity || ''),
+    matchKeywords: Array.isArray(row.match_keywords) ? row.match_keywords.map(String) : [],
+    sortOrder: Number(row.sort_order ?? 0),
+  }));
+}
+
+export async function upsertCoreStaple(staple: CoreStaple): Promise<void> {
+  if (!supabase) return;
+  const session = await getSupabaseSession();
+  if (!session?.user) return;
+  await supabase.from('kitchen_core_staples').upsert({
+    id: staple.id,
+    name: staple.name.trim(),
+    default_quantity: staple.defaultQuantity.trim(),
+    match_keywords: staple.matchKeywords,
+    sort_order: staple.sortOrder,
+    updated_at: new Date().toISOString(),
+  });
+}
+
+export async function deleteCoreStaple(id: string): Promise<void> {
+  if (!supabase) return;
+  const session = await getSupabaseSession();
+  if (!session?.user) return;
+  await supabase.from('kitchen_core_staples').delete().eq('id', id);
 }

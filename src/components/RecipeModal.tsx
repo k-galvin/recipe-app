@@ -9,6 +9,7 @@ interface RecipeModalProps {
   onStartCooking: (initialScale: number) => void;
   onDeleteRecipe: (id: string) => void;
   onEditRecipe: (recipe: Recipe) => void;
+  onToggleTag?: (recipe: Recipe, tag: string) => void;
 }
 
 function formatScaledAmount(amount: number | null | undefined, scale: number): string {
@@ -30,6 +31,7 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
   onStartCooking,
   onDeleteRecipe,
   onEditRecipe,
+  onToggleTag,
 }) => {
   const [scale, setScale] = useState<number>(1);
   const [checkedIngredients, setCheckedIngredients] = useState<Record<string, boolean>>({});
@@ -131,11 +133,32 @@ export const RecipeModal: React.FC<RecipeModalProps> = ({
         {/* Scrollable Body */}
         <div className="rec-modal-body">
           <div>
-            {recipe.tags.length > 0 && (
-              <span className="rec-overline">
-                {recipe.tags.join('  /  ')}
-              </span>
-            )}
+            <div className="rec-modal-tags-bar">
+              {recipe.tags.length > 0 && (
+                <span className="rec-overline">
+                  {recipe.tags.join('  /  ')}
+                </span>
+              )}
+              {onToggleTag && (
+                <div className="rec-modal-quick-tags">
+                  {(['Feel-Good', 'Quick Assembly'] as const).map((qTag) => {
+                    const active = recipe.tags.includes(qTag);
+                    return (
+                      <button
+                        key={qTag}
+                        type="button"
+                        className={`rec-modal-qtag ${active ? 'is-active' : ''}`}
+                        onClick={() => onToggleTag(recipe, qTag)}
+                        aria-pressed={active}
+                      >
+                        {active ? '✓ ' : '+ '}
+                        {qTag}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
             <h1 className="rec-detail-title">{recipe.title}</h1>
 

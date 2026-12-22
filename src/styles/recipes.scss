@@ -4155,3 +4155,221 @@
     }
   }
 }
+
+/* ── Feel-Good Core Staples Shelf ───────────────────────────────────────────── */
+.kit-core-staples {
+  margin-top: 24px;
+  padding: 18px 20px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: #fafafa;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kit-core-staples__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.kit-core-staples__title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.kit-core-staples__ratio {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-style: italic;
+  font-size: 15px;
+  color: #666666;
+}
+
+.kit-core-staples__restock {
+  font-size: 11px !important;
+  padding: 7px 12px !important;
+}
+
+.kit-core-staples__grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.kit-staple-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: #ffffff;
+  transition: border-color 0.15s ease, background 0.15s ease;
+
+  &.is-stocked {
+    border-color: rgba(16, 185, 129, 0.32);
+    background: rgba(16, 185, 129, 0.05);
+  }
+
+  &.is-low {
+    border-color: rgba(245, 158, 11, 0.45);
+    background: rgba(245, 158, 11, 0.06);
+  }
+
+  &.is-missing {
+    border-style: dashed;
+    border-color: rgba(0, 0, 0, 0.18);
+
+    &:hover {
+      border-color: #0047ab;
+      background: rgba(0, 71, 171, 0.04);
+    }
+  }
+
+  &:hover .kit-staple-chip__del {
+    opacity: 0.75;
+  }
+}
+
+.kit-staple-chip__main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  padding: 5px 6px 5px 9px;
+  cursor: pointer;
+  color: #1a1a1a;
+  font-size: 12px;
+}
+
+.kit-staple-dot {
+  width: 13px;
+  height: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+
+  &.is-stocked {
+    background: #10b981;
+    border-color: #10b981;
+    color: #ffffff;
+  }
+
+  &.is-low {
+    background: #f59e0b;
+    border-color: #f59e0b;
+  }
+}
+
+.kit-staple-name {
+  font-weight: 500;
+}
+
+.kit-staple-meta {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #0047ab;
+  opacity: 0.8;
+}
+
+.kit-staple-chip__del {
+  border: none;
+  background: transparent;
+  color: #888888;
+  padding: 5px 6px 5px 2px;
+  cursor: pointer;
+  opacity: 0.2;
+  display: inline-flex;
+  align-items: center;
+  transition: opacity 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    opacity: 1 !important;
+    color: #ef4444;
+  }
+}
+
+.kit-staple-add-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px dashed rgba(0, 0, 0, 0.2);
+  padding: 3px 4px;
+}
+
+.kit-staple-add-input {
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  width: 115px;
+  outline: none;
+  color: #1a1a1a;
+}
+
+.kit-staple-add-qty {
+  border: none;
+  border-left: 1px solid rgba(0, 0, 0, 0.12);
+  background: transparent;
+  font-size: 11px;
+  width: 58px;
+  padding-left: 6px;
+  outline: none;
+  color: #666666;
+}
+
+.kit-staple-add-btn {
+  border: 1px solid #0047ab;
+  background: #0047ab;
+  color: #ffffff;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+
+/* ── Recipe Modal Quick-Tag Toggles ─────────────────────────────────────────── */
+.rec-modal-tags-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.rec-modal-quick-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rec-modal-qtag {
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  background: #ffffff;
+  color: #666666;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    border-color: #0047ab;
+    color: #0047ab;
+  }
+
+  &.is-active {
+    background: #0047ab;
+    border-color: #0047ab;
+    color: #ffffff;
+  }
+}

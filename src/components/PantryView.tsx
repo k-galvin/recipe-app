@@ -16,6 +16,7 @@ import {
   SPRITE_MAP,
   STARTER_PANTRY_ITEMS,
   inferPantryDefaults,
+  type CoreStaple,
   type Freshness,
   type PantryItem,
   type PantryLocation,
@@ -26,10 +27,14 @@ import {
 interface PantryViewProps {
   items: PantryItem[];
   recipes: Recipe[];
+  coreStaples: CoreStaple[];
   onSaveItem: (item: PantryItem) => void;
   onBulkAddItems: (items: PantryItem[]) => void;
   onDeleteItem: (id: string) => void;
   onAddToGrocery: (name: string, quantity?: string) => void;
+  onBulkRestockStaples: (staples: CoreStaple[]) => number;
+  onSaveCoreStaple: (staple: CoreStaple) => void;
+  onDeleteCoreStaple: (id: string) => void;
   onOpenRecipe: (recipe: Recipe) => void;
 }
 
@@ -56,10 +61,14 @@ const REAL_CUPBOARD_SHELVES: { key: PantryShelf; shortLabel: string }[] = [
 export const PantryView: React.FC<PantryViewProps> = ({
   items,
   recipes,
+  coreStaples,
   onSaveItem,
   onBulkAddItems,
   onDeleteItem,
   onAddToGrocery,
+  onBulkRestockStaples,
+  onSaveCoreStaple,
+  onDeleteCoreStaple,
   onOpenRecipe,
 }) => {
   // Quick-add state
@@ -78,6 +87,68 @@ export const PantryView: React.FC<PantryViewProps> = ({
   // Edit modal
   const [editingItem, setEditingItem] = useState<PantryItem | null>(null);
   const [groceryToast, setGroceryToast] = useState<string | null>(null);
+  const [newStapleName, setNewStapleName] = useState('');
+  const [newStapleQty, setNewStapleQty] = useState('');
+
+  // Evaluate each Feel-Good Core Staple against current Larder items
+  const stapleStatuses = useMemo(() => {
+    return coreStaples.map((staple) => {
+      const keywords = [
+        staple.name.toLowerCase(),
+        ...staple.matchKeywords.map((k) => k.toLowerCase()),
+      ].filter(Boolean);
+
+      const matched = items.find((p) => {
+        const pLower = p.name.toLowerCase();
+        return keywords.some((kw) => pLower.includes(kw));
+      });
+
+      const status: 'stocked' | 'low' | 'missing' = !matched
+        ? 'missing'
+        : matched.freshness === 'low'
+        ? 'low'
+        : 'stocked';
+
+      return { staple, status, matched };
+    });
+  }, [coreStaples, items]);
+
+  const stockedStapleCount = useMemo(
+    () => stapleStatuses.filter((s) => s.status === 'stocked').length,
+    [stapleStatuses]
+  );
+
+  const missingOrLowStaples = useMemo(
+    () => stapleStatuses.filter((s) => s.status !== 'stocked').map((s) => s.staple),
+    [stapleStatuses]
+  );
+
+  function handleRestockAllMissing() {
+    if (missingOrLowStaples.length === 0) return;
+    const added = onBulkRestockStaples(missingOrLowStaples);
+    setGroceryToast(
+      added > 0
+        ? `Added ${added} missing staple${added === 1 ? '' : 's'} to Grocery List`
+        : 'All missing staples are already on your Grocery List'
+    );
+    window.setTimeout(() => setGroceryToast(null), 2600);
+  }
+
+  function handleAddCustomStaple(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = newStapleName.trim();
+    if (!trimmed) return;
+    const staple: CoreStaple = {
+      id: `staple-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed,
+      defaultQuantity: newStapleQty.trim(),
+      matchKeywords: [trimmed.toLowerCase()],
+      sortOrder: coreStaples.length,
+    };
+    onSaveCoreStaple(staple);
+    setNewStapleName('');
+    setNewStapleQty('');
+  }
 
   function handleNameChange(val: string) {
     setNewName(val);
@@ -503,6 +574,100 @@ export const PantryView: React.FC<PantryViewProps> = ({
               </section>
             )}
           </div>
+
+          {/* Feel-Good Core Staples Blueprint */}
+          <section className="kit-core-staples" aria-label="Feel-Good Core Staples">
+            <div className="kit-core-staples__header">
+              <div className="kit-core-staples__title-group">
+                <span className="rec-overline rec-accent">
+                  <Sparkles size={10} style={{ display: 'inline', marginRight: 5 }} />
+                  FEEL-GOOD CORE STAPLES
+                </span>
+                <span className="kit-core-staples__ratio">
+                  {stockedStapleCount}/{coreStaples.length} stocked
+                </span>
+              </div>
+
+              {missingOrLowStaples.length > 0 && (
+                <button
+                  type="button"
+                  className="rec-btn-primary kit-core-staples__restock"
+                  onClick={handleRestockAllMissing}
+                >
+                  <ShoppingBasket size={12} />
+                  <span>Restock Missing ({missingOrLowStaples.length}) → Grocery List</span>
+                </button>
+              )}
+            </div>
+
+            <div className="kit-core-staples__grid">
+              {stapleStatuses.map(({ staple, status }) => (
+                <div
+                  key={staple.id}
+                  className={`kit-staple-chip is-${status}`}
+                >
+                  <button
+                    type="button"
+                    className="kit-staple-chip__main"
+                    onClick={() => {
+                      if (status !== 'stocked') {
+                        onAddToGrocery(staple.name, staple.defaultQuantity);
+                        setGroceryToast(`Added "${staple.name}" to Grocery List`);
+                        window.setTimeout(() => setGroceryToast(null), 2200);
+                      }
+                    }}
+                    title={
+                      status === 'stocked'
+                        ? `${staple.name} is stocked`
+                        : `Click to add ${staple.name} to Grocery List`
+                    }
+                  >
+                    <span className={`kit-staple-dot is-${status}`} aria-hidden="true">
+                      {status === 'stocked' ? <Check size={9} strokeWidth={2.5} /> : null}
+                    </span>
+                    <span className="kit-staple-name">{staple.name}</span>
+                    {status === 'low' && <span className="kit-staple-meta">low</span>}
+                    {status === 'missing' && <span className="kit-staple-meta">+ list</span>}
+                  </button>
+                  <button
+                    type="button"
+                    className="kit-staple-chip__del"
+                    onClick={() => onDeleteCoreStaple(staple.id)}
+                    aria-label={`Remove ${staple.name} from core staples`}
+                    title="Remove staple"
+                  >
+                    <X size={9} />
+                  </button>
+                </div>
+              ))}
+
+              <form className="kit-staple-add-form" onSubmit={handleAddCustomStaple}>
+                <input
+                  type="text"
+                  className="kit-staple-add-input"
+                  value={newStapleName}
+                  onChange={(e) => setNewStapleName(e.target.value)}
+                  placeholder="+ Add staple..."
+                  aria-label="Add feel-good core staple"
+                />
+                {newStapleName.trim() && (
+                  <>
+                    <input
+                      type="text"
+                      className="kit-staple-add-qty"
+                      value={newStapleQty}
+                      onChange={(e) => setNewStapleQty(e.target.value)}
+                      placeholder="Qty"
+                      aria-label="Default quantity"
+                    />
+                    <button type="submit" className="kit-staple-add-btn">
+                      Add
+                    </button>
+                  </>
+                )}
+              </form>
+            </div>
+          </section>
 
           {/* Cook from my Fridge */}
           {fridgeMatches.length > 0 && (
